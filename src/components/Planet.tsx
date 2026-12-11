@@ -9,6 +9,8 @@ import { Decor } from "./Decor";
 import { LaunchStar } from "./LaunchStar";
 import { Landmarks } from "./Landmarks";
 import { Npcs } from "./Npcs";
+import { Paths } from "./Paths";
+import { Water } from "./Water";
 
 const LABEL_HEIGHT = 5; // above the planet's base radius, clear of the tallest trees
 const SPHERES = PLANETS.map((p) => ({ center: new Vector3(...p.position), radius: p.radius }));
@@ -70,6 +72,8 @@ export function Planet({ data }: { data: PlanetData }) {
           emissiveIntensity={hovered ? 0.05 : 0}
         />
       </mesh>
+      <Paths planet={data} />
+      <Water planet={data} />
       <Decor planet={data} />
       <LaunchStar planet={data} />
       <Landmarks planet={data} />

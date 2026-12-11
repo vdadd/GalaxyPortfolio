@@ -1,9 +1,10 @@
 import { Vector3 } from "three";
 import { fromStar } from "../utils/placement";
 import { scatterDecor, type DecorItem } from "../utils/scatter";
-import { seedFrom } from "../utils/terrain";
+import { aroundPond, pondsFor, seedFrom } from "../utils/terrain";
 import { clearingsFor } from "./landmarks";
 import { NPCS } from "./npcs";
+import { pathsFor } from "./paths";
 import { LANDING_FROM_STAR, type Planet } from "./planets";
 import { DECOR_SOLIDS } from "./solids";
 
@@ -15,6 +16,9 @@ const ROOM = 5;
 const ROOM_PAST = 3.5;
 // Nor within NPC_ROOM units of anyone you can talk to.
 const NPC_ROOM = 2.5;
+// Nothing grows on a path, nor in a pond. Trees, bushes and rocks
+// also keep BANK_ROOM units back from the water.
+const BANK_ROOM = 1;
 
 const cache = new Map<string, DecorItem[]>();
 
@@ -40,10 +44,29 @@ export function decorFor(planet: Planet) {
         reach: NPC_ROOM,
       })),
     ];
+    const paths = pathsFor(planet);
+    const ponds = pondsFor(planet.radius, seed);
     const spot = new Vector3();
     items = all.filter((item) => {
-      if (!DECOR_SOLIDS[item.kind]) return true;
       spot.set(...item.direction);
+      const solid = DECOR_SOLIDS[item.kind];
+      // How far out it reaches, past its middle.
+      const reach = solid ? solid.radius * item.scale : 0.1;
+      const onPath = paths.some((path) => {
+        // Too near any point down the middle of the path? Compared
+        // as cosines of angles, which skips the slow angle math: a
+        // nearer point has a bigger cosine.
+        const room = path.width / 2 + reach;
+        const near = Math.cos(room / planet.radius);
+        return path.points.some((p) => p.dot(spot) > near);
+      });
+      if (onPath) return false;
+      const wet = ponds.some((pond) => {
+        const { out, shore } = aroundPond(pond, spot, planet.radius);
+        return out < shore + (solid ? BANK_ROOM + reach : 0.5);
+      });
+      if (wet) return false;
+      if (!solid) return true;
       return rooms.every((room) => {
         // Along the ground: the angle between, times the radius.
         const away = room.middle.angleTo(spot) * planet.radius;

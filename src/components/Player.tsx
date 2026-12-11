@@ -10,6 +10,7 @@ import { NPCS, spotOf } from "../data/npcs";
 import { player, useTravel } from "../store";
 import { floorUnder, pushOut, solidsFor } from "../utils/collide";
 import { groundProbe } from "../utils/ground";
+import { keepAshore, pondsFor, seedFrom } from "../utils/terrain";
 import { useInteractions } from "../utils/interact";
 import {
   isHeld,
@@ -147,6 +148,10 @@ export function Player() {
   const planet = PLANETS.find((p) => p.id === planetId) ?? PLANETS[0];
   const groundAt = useMemo(() => groundProbe(planet), [planet]);
   const solids = useMemo(() => solidsFor(planet), [planet]);
+  const ponds = useMemo(
+    () => pondsFor(planet.radius, seedFrom(planet.id)),
+    [planet],
+  );
   const body = useRef<Body | null>(null);
   const trip = useRef<Trip | null>(null);
   const group = useRef<Group>(null);
@@ -233,6 +238,8 @@ export function Player() {
     }
     last.copy(b.position);
     b.position.addScaledVector(b.heading, b.speed * dt);
+    // No swimming yet: deep water is like a wall.
+    keepAshore(ponds, b.position, planet.radius);
     // Trees, rocks and buildings are solid: walk into one and you
     // slide along it instead of going through. Squeezed between
     // two, you stay where you were.
