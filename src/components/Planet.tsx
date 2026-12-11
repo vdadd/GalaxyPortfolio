@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import type { Mesh } from "three";
 import type { Planet as PlanetData } from "../data/planets";
+import { LaunchStar } from "./LaunchStar";
 
 export function Planet({ data }: { data: PlanetData }) {
   const mesh = useRef<Mesh>(null);
@@ -32,6 +33,7 @@ export function Planet({ data }: { data: PlanetData }) {
           emissiveIntensity={hovered ? 0.4 : 0}
         />
       </mesh>
+      <LaunchStar planet={data} />
       {eventsReady && (
         <Html position={[0, data.radius + 1, 0]} center>
           <div className="planet-label">{data.name}</div>
