@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { ExtrudeGeometry, Shape, type Group } from "three";
-import type { Planet as PlanetData } from "../data/planets";
+import { LAUNCH_STAR_DIRECTION, type Planet as PlanetData } from "../data/planets";
 import { useTravel } from "../store";
+import { placeOnSurface } from "../utils/surface";
+import { groundRadius, seedFrom } from "../utils/terrain";
 
 // Trace a 5-point star outline by alternating between an outer and inner radius.
 function makeStarShape(points = 5, outer = 1, inner = 0.45) {
@@ -35,16 +37,19 @@ export function LaunchStar({ planet }: { planet: PlanetData }) {
   const openMenu = useTravel((s) => s.openMenu);
   const active = isHere && hovered;
 
+  // 1.8 units above the ground right below it (hills included), standing upright.
+  const placement = useMemo(() => {
+    const ground = groundRadius(LAUNCH_STAR_DIRECTION, planet.radius, seedFrom(planet.id));
+    return placeOnSurface(LAUNCH_STAR_DIRECTION, ground, 1.8);
+  }, [planet.radius, planet.id]);
+
+  // Spins around its own "up", which points away from the planet.
   useFrame((_, delta) => {
     if (spinner.current) spinner.current.rotation.y += delta * 1.5;
   });
 
-  // Float just off the surface, up and to the right of the planet's center.
-  const d = planet.radius + 1.5;
-  const position: [number, number, number] = [d * 0.6, d * 0.6, d * 0.5];
-
   return (
-    <group position={position} scale={active ? 1.25 : 1}>
+    <group {...placement} scale={active ? 1.25 : 1}>
       <group ref={spinner}>
         <mesh
           geometry={STAR_GEOMETRY}

@@ -3,15 +3,22 @@ export type Planet = {
   name: string;
   position: [number, number, number];
   radius: number;
-  color: string;
+  color: string; // marks the planet in the travel menu
 };
 
 export const START_PLANET_ID = "welcome";
 
+// Where the Launch Star floats on every planet, as a direction from the planet's
+// center: up, right and toward the camera side. Decor keeps the ground under it clear.
+export const LAUNCH_STAR_DIRECTION: [number, number, number] = [0.6, 0.6, 0.5];
+
+// Planets are about 10x a person's height across (a person is ~1 unit), so there's
+// room to walk around in Phase 4. Gaps of 20-40 units between them leave room for
+// clouds, and from Welcome's starting view you can see every other planet.
 export const PLANETS: Planet[] = [
-  { id: "welcome",    name: "Welcome",             position: [0, 0, 0],    radius: 5,   color: "#f2d16b" },
-  { id: "about",      name: "About Me",            position: [-8, -8, 8],  radius: 4,   color: "#7ccf5a" },
-  { id: "projects",   name: "Projects",            position: [-16, 3, -8], radius: 6,   color: "#4aa8e8" },
-  { id: "experience", name: "Experience",          position: [15, -3, -6], radius: 4.5, color: "#f29e4c" },
-  { id: "interests",  name: "Hobbies & Interests", position: [2, 10, -18], radius: 3.5, color: "#b98cf0" },
+  { id: "welcome",    name: "Welcome",             position: [0, 0, 0],      radius: 12, color: "#f2d16b" },
+  { id: "about",      name: "About Me",            position: [-22, -18, -48], radius: 10, color: "#7ccf5a" },
+  { id: "projects",   name: "Projects",            position: [-50, 6, -24],  radius: 14, color: "#4aa8e8" },
+  { id: "experience", name: "Experience",          position: [48, -6, -20],  radius: 11, color: "#f29e4c" },
+  { id: "interests",  name: "Hobbies & Interests", position: [16, 16, -58],  radius: 9,  color: "#b98cf0" },
 ];

@@ -1,0 +1,202 @@
+import { Vector3 } from "three";
+import { fbm, makeRandom, noiseField } from "./noise";
+import { terrainHeight } from "./terrain";
+
+export type DecorKind =
+  | "roundTree"
+  | "pineTree"
+  | "bush"
+  | "rock"
+  | "flower"
+  | "tuft";
+
+export type DecorItem = {
+  kind: DecorKind;
+  // From the planet's center toward the item:
+  direction: [number, number, number];
+  // Distance from the planet's center to the ground at that spot:
+  ground: number;
+  // Turn around its own up axis, so copies don't all face one way:
+  yaw: number;
+  scale: number;
+  variant: number; // 0 to 1, used to pick a color
+};
+
+/** Ground to keep open: a direction, and how far out from it. */
+export type Clearing = {
+  direction: [number, number, number];
+  reach: number; // in units
+};
+
+/** A random direction, spread evenly over a sphere (no bunching). */
+function randomDirection(random: () => number) {
+  const y = random() * 2 - 1;
+  const angle = random() * Math.PI * 2;
+  // Radius of the circle around the sphere at height y:
+  const ring = Math.sqrt(1 - y * y);
+  return new Vector3(ring * Math.cos(angle), y, ring * Math.sin(angle));
+}
+
+/** 0 below `from`, 1 above `to`, a smooth S-shaped ramp between. */
+function smoothstep(from: number, to: number, x: number) {
+  const t = Math.min(Math.max((x - from) / (to - from), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+// Ground each kind needs to itself, in units (times its scale). Big
+// things keep apart; flowers and grass tufts are small enough to
+// skip the check.
+const FOOTPRINT: Record<DecorKind, number> = {
+  roundTree: 1.0,
+  pineTree: 0.8,
+  bush: 0.55,
+  rock: 0.45,
+  flower: 0,
+  tuft: 0,
+};
+
+/**
+ * Lay out one planet's plants and rocks. Fractal noise "maps" over
+ * the surface say where forests, flower meadows and rocky spots
+ * are, so each grows in natural patches with wandering edges and
+ * open meadows between. Then lots of random spots are tried, each
+ * kept with the chance its map gives there, and skipped if it would
+ * crowd something already placed or land in a clearing.
+ */
+export function scatterDecor(
+  radius: number,
+  seed: number,
+  keepClear: Clearing[],
+) {
+  const random = makeRandom(seed);
+  const area = 4 * Math.PI * radius * radius; // a sphere's surface
+  const clearings = keepClear.map((c) => ({
+    dir: new Vector3(...c.direction).normalize(),
+    reach: c.reach,
+  }));
+  const items: DecorItem[] = [];
+  // Placed items that need room:
+  const big: { dir: Vector3; reach: number }[] = [];
+
+  /**
+   * Read a noise map at `dir`. `layer` gives each map its own noise
+   * (so forests and flowers don't line up) and `size` is roughly how
+   * many units across a patch is.
+   */
+  function map(
+    layer: number,
+    size: number,
+    dir: Vector3,
+    octaves: number,
+  ) {
+    const s = radius / size;
+    const field = noiseField(seed + layer * 1000);
+    return fbm(field, dir.x * s, dir.y * s, dir.z * s, octaves);
+  }
+  // How deep into a forest a spot is: 0 in the open, 1 deep inside.
+  const forest = (dir: Vector3) =>
+    smoothstep(0.03, 0.15, map(1, 7, dir, 3));
+
+  /**
+   * Try to put one item at `dir`. Returns false (and places nothing)
+   * if the spot is taken.
+   */
+  function place(
+    kind: DecorKind,
+    dir: Vector3,
+    scale: number,
+    variant: number,
+  ) {
+    const reach = FOOTPRINT[kind] * scale;
+    // Distance between two spots on the sphere is about (angle
+    // between them) x radius. Big things stay 2 units farther from
+    // a clearing, since tall trees would reach over its edge.
+    const margin = reach > 0 ? 2 : 0;
+    const blocked = clearings.some(
+      (c) => c.dir.angleTo(dir) * radius < c.reach + margin,
+    );
+    if (blocked) return false;
+    if (reach > 0) {
+      const crowded = big.some(
+        (b) => b.dir.angleTo(dir) * radius < b.reach + reach,
+      );
+      if (crowded) return false;
+      big.push({ dir, reach });
+    }
+    items.push({
+      kind,
+      direction: [dir.x, dir.y, dir.z],
+      // Sink a hair, so nothing floats.
+      ground: radius + terrainHeight(dir, radius, seed) - 0.05,
+      yaw: random() * Math.PI * 2,
+      scale,
+      variant,
+    });
+    return true;
+  }
+
+  /**
+   * Try `perArea` random spots per square unit of surface. Each spot
+   * is kept with the chance (0 to 1) that `chance` gives for it, then
+   * handed to `add`.
+   */
+  function sprinkle(
+    perArea: number,
+    chance: (dir: Vector3) => number,
+    add: (dir: Vector3, strength: number) => void,
+  ) {
+    for (let i = 0; i < Math.round(area * perArea); i++) {
+      const dir = randomDirection(random);
+      const c = chance(dir);
+      if (random() < c) add(dir, c);
+    }
+  }
+
+  // Forests. A second, broader map splits them into pine stands and
+  // leafy woods, and trees grow bigger toward a forest's middle.
+  sprinkle(0.4, forest, (dir, depth) => {
+    const kind = map(2, 18, dir, 2) > 0.08 ? "pineTree" : "roundTree";
+    place(kind, dir, 0.8 + 0.5 * depth + 0.2 * random(), random());
+  });
+
+  // Bushes: thickest along forest edges (they fill gaps between
+  // trees), plus a few dotted around the meadows.
+  sprinkle(
+    0.06,
+    (dir) => 0.1 + 0.9 * smoothstep(-0.12, 0.05, map(1, 7, dir, 3)),
+    (dir) => place("bush", dir, 0.7 + random() * 0.6, random()),
+  );
+
+  // Rocky spots: bigger boulders where the rock map is strongest.
+  sprinkle(
+    0.06,
+    (dir) => smoothstep(0.18, 0.32, map(3, 7, dir, 2)),
+    (dir, strength) =>
+      place("rock", dir, 0.5 + 1.3 * strength * random(), random()),
+  );
+
+  // Flower meadows: their own map, but never under trees. A slowly
+  // changing color map makes each meadow mostly one color, shading
+  // into the next.
+  sprinkle(
+    0.9,
+    (dir) =>
+      smoothstep(0.05, 0.18, map(4, 5, dir, 2)) * (1 - forest(dir)),
+    (dir) => {
+      const shade = 0.5 + map(5, 8, dir, 1);
+      const color = Math.min(Math.max(shade, 0), 0.999);
+      const scale = 0.9 + random() * 0.3;
+      // Mostly the meadow's color, now and then any color.
+      place("flower", dir, scale, random() < 0.8 ? color : random());
+    },
+  );
+
+  // Grass tufts everywhere, so open ground has texture up close.
+  sprinkle(
+    0.25,
+    () => 1,
+    (dir) => place("tuft", dir, 0.8 + random() * 0.5, random()),
+  );
+
+  return items;
+}

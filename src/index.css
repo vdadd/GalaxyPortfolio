@@ -2,7 +2,7 @@ html, body, #root {
   margin: 0;
   width: 100%;
   height: 100%;
-  background: #0d1d3a;
+  background: #d9f3ff;
 }
 
 .planet-label {
@@ -99,4 +99,18 @@ html, body, #root {
 
 @media (prefers-reduced-motion: reduce) {
   .travel-backdrop { animation: none; }
+}
+
+/* Keep the menu above the planet labels (they use z-index 0 to 100). */
+.travel-backdrop { z-index: 1000; }
+
+/* Covers the screen while the camera is inside a cloud: above the
+   planet labels (z-index 0 to 100), below the menu (1000). */
+.cloud-veil {
+  position: fixed;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none; /* clicks pass through to the scene */
+  z-index: 500;
 }
