@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Group } from "three";
-import { NPCS, spotOf, type Npc } from "../data/npcs";
+import { LINK_KEYS, NPCS, spotOf, type Npc } from "../data/npcs";
 import type { Planet } from "../data/planets";
 import { isCloseUp, player, useTravel } from "../store";
 import { inReach } from "../utils/interact";
@@ -35,8 +35,8 @@ type PersonProps = { npc: Npc; planet: Planet };
 
 /**
  * One person, standing on the planet. Walk up and their prompt
- * shows: E to talk (Dialogue.tsx shows what they say), and F to
- * open their link (the code of a project, say), if they have one.
+ * shows: E to talk (Dialogue.tsx shows what they say), and F (or
+ * G) to open their links (the code of a project, say), if any.
  */
 function Person({ npc, planet }: PersonProps) {
   const isHere = useTravel((s) => s.currentPlanetId === planet.id);
@@ -61,7 +61,10 @@ function Person({ npc, planet }: PersonProps) {
   const actions = useMemo(
     () => [
       { key: "E", label: `Talk to ${npc.name}` },
-      ...(npc.link ? [{ key: "F", label: npc.link.label }] : []),
+      ...(npc.links ?? []).map((link, i) => ({
+        key: LINK_KEYS[i],
+        label: link.label,
+      })),
     ],
     [npc],
   );
@@ -101,21 +104,22 @@ function Person({ npc, planet }: PersonProps) {
     mood.current.talking = talkingTo === npc.id;
   });
 
-  // F opens their link while their prompt is up or you're talking.
+  // F or G opens a link while their prompt is up or you're talking.
   // It's handled right in the key press, not in the next frame:
   // browsers only let a page open a tab straight from something
   // you did.
   useEffect(() => {
-    const url = npc.link?.url;
-    if (!url || !(prompting || talking)) return;
+    const links = npc.links ?? [];
+    if (!links.length || !(prompting || talking)) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "KeyF" || e.repeat) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const link = links[LINK_KEYS.indexOf(e.code.replace("Key", ""))];
+      if (!link) return;
+      window.open(link.url, "_blank", "noopener,noreferrer");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [npc.link, prompting, talking]);
+  }, [npc.links, prompting, talking]);
 
   return (
     <group position={spot.position} quaternion={spot.quaternion}>

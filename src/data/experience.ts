@@ -5,7 +5,9 @@ export type Experience = {
   name: string; // short name, for the hut's sign
   fullName: string;
   roles: Role[]; // newest first
-  about: string[]; // what I did there, for Phase 4's characters
+  // What I did there, in my words. (The person at its hut tells
+  // you about it too: see npcs.ts.)
+  about: string[];
   roof: string; // the hut's roof color
 };
 

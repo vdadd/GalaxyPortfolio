@@ -1,20 +1,50 @@
 import { Vector3 } from "three";
 import { standFacingView, type Placement } from "../utils/placement";
-import { LANDMARKS, landmarkSpot, type Hobby } from "./landmarks";
+import {
+  LANDMARKS,
+  doorOf,
+  landmarkSpot,
+  type Hobby,
+  type Landmark,
+} from "./landmarks";
 import { PLANETS } from "./planets";
 import { DEN, NPC_BODY } from "./solids";
 
 type Vec3 = [number, number, number];
 
 /** How someone dresses. Villager.tsx draws each one. */
-export type HobbyLook = "musician" | "lifter" | "fan" | "gamer";
-export type Look = "attendant" | "builder" | HobbyLook;
+export const HOBBY_LOOKS = [
+  "musician",
+  "lifter",
+  "fan",
+  "gamer",
+] as const;
+export const ROLE_LOOKS = [
+  "hacker",
+  "delegate",
+  "athlete",
+  "senator",
+] as const;
+export type HobbyLook = (typeof HOBBY_LOOKS)[number];
+export type RoleLook = (typeof ROLE_LOOKS)[number];
+export type Look = "attendant" | "builder" | HobbyLook | RoleLook;
+
+/** Is this how someone on the Hobbies planet dresses? */
+export function isHobbyLook(look: Look): look is HobbyLook {
+  return (HOBBY_LOOKS as readonly string[]).includes(look);
+}
+
+/** A page to open, and what the prompt calls it. */
+export type Link = { url: string; label: string };
+// The keys that open someone's links, first link first.
+export const LINK_KEYS = ["F", "G"];
 
 /**
  * Someone you can walk up to and talk to, a box of text at a time.
  * Each stands on a planet: out in the open, at a direction from
- * its center like a landmark, or inside a den, at `at` (x, z) on
- * its floor.
+ * its center like a landmark; inside a den, at `at` (x, z) on its
+ * floor; or outside a hut, at `at` (x, z) from its middle (its door
+ * faces +z).
  */
 export type Npc = {
   id: string;
@@ -23,9 +53,22 @@ export type Npc = {
   look: Look;
   about: string; // what they tell you about, under their name
   lines: string[];
-  // A page F opens, if there is one, and what the prompt calls it.
-  link?: { url: string; label: string };
-} & ({ direction: Vec3 } | { den: Hobby; at: [number, number] });
+  // Pages to open, if any: F opens the first, G the second.
+  links?: Link[];
+} & (
+  | { direction: Vec3 }
+  | { den: Hobby; at: [number, number] }
+  | { hut: string; at: [number, number] }
+);
+
+// Where people stand outside a hut: by the door, on its left as
+// you walk up.
+const AT_THE_DOOR: [number, number] = [-1.3, 2.05];
+
+const instagram = (handle: string): Link => ({
+  url: `https://www.instagram.com/${handle}/`,
+  label: `Open @${handle}`,
+});
 
 export const NPCS: Npc[] = [
   {
@@ -37,8 +80,8 @@ export const NPCS: Npc[] = [
     about: "Smart Parking System",
     lines: [
       "Welcome to the lot! I look after the Smart Parking System, " +
-        "a desktop app for running a parking lot, written in Java " +
-        "with Swing.",
+        "a desktop app Vivek built for running a parking lot, " +
+        "written in Java with Swing.",
       "Drivers see the lot as an 8 by 8 grid. Hover over a space " +
         "to see if it's free, type in your plate, and click a spot " +
         "to park.",
@@ -62,8 +105,8 @@ export const NPCS: Npc[] = [
     look: "builder",
     about: "GalaxyPortfolio",
     lines: [
-      "Hey, you made it! This whole little galaxy is my project: a " +
-        "portfolio website you can walk around in.",
+      "Hey, you made it! This whole little galaxy is Vivek's " +
+        "project: a portfolio website you can walk around in.",
       "It's built with React, TypeScript and Three.js, through " +
         "React Three Fiber. Every planet, tree, cloud and building " +
         "is made in code. There are no 3D model files at all.",
@@ -78,13 +121,15 @@ export const NPCS: Npc[] = [
       "Want to see how it's all put together? Press F to open the " +
         "code on GitHub!",
     ],
-    link: {
-      url: "https://github.com/vdadd/GalaxyPortfolio",
-      label: "Open on GitHub",
-    },
+    links: [
+      {
+        url: "https://github.com/vdadd/GalaxyPortfolio",
+        label: "Open on GitHub",
+      },
+    ],
   },
-  // On the Hobbies planet, one in each den. They talk to you as
-  // Vivek, since that's who you're playing.
+  // On the Hobbies planet, one in each den, telling you what Vivek
+  // likes to do.
   {
     id: "riff",
     planet: "interests",
@@ -94,15 +139,14 @@ export const NPCS: Npc[] = [
     look: "musician",
     about: "Music",
     lines: [
-      "Vivek! Welcome back to the music room. You've been playing " +
-        "instruments for almost ten years, so make yourself at home.",
-      "The last three of those have been on your acoustic guitar. " +
-        "And I hear you've got your eye on a Fender next. It'd look " +
-        "great on that stand!",
-      "You never stop listening, either. You'd call your taste " +
-        "well-rounded, but lately it's a lot of indie rock, " +
+      "Welcome to the music room! Vivek has been playing instruments " +
+        "for almost ten years.",
+      "The last three of those have been on acoustic guitar. Next on " +
+        "Vivek's wish list: a Fender. It'd look great on that stand!",
+      "And Vivek loves listening to music. It's a well-rounded " +
+        "taste, but lately it's been a lot of indie rock, " +
         "alternative, R&B and trap soul.",
-      "Your favorite artist of all time? Mac DeMarco. No contest.",
+      "Vivek's favorite artist of all time? Mac DeMarco. No contest.",
       "And these days the records in here are The Neighbourhood, " +
         "Arctic Monkeys, PARTYNEXTDOOR, Chase Atlantic, Bryson " +
         "Tiller and Brent Faiyaz.",
@@ -117,21 +161,17 @@ export const NPCS: Npc[] = [
     look: "lifter",
     about: "Lifting",
     lines: [
-      "Vivek! Right on time. You've been lifting for about two " +
-        "years now, and you're one of the regulars here.",
-      "You always say it's done more than build muscle: lifting " +
-        "has made you more confident in yourself.",
-      "And I know what today is. Back and biceps! Pull days are " +
-        "your favorite, so the pull-up bar's all yours.",
-      "When you're not lifting, you're posting. @vdadfit is your " +
+      "Hey, welcome to the gym! Vivek has been lifting for about two " +
+        "years now, and is one of the regulars here.",
+      "Vivek always says it's done more than build muscle: lifting " +
+        "has been a big confidence boost.",
+      "Vivek's favorite day? Back and biceps. Pull days, every time!",
+      "Between sets, there's posting to do. @vdadfit is Vivek's " +
         "fitness page, full of relatable, funny gym content.",
-      "Soon you're branching out into funny content in general, " +
-        "too. Press F to check out the page!",
+      "Soon the page is branching out into funny content in general, " +
+        "too. Press F to check it out!",
     ],
-    link: {
-      url: "https://www.instagram.com/vdadfit/",
-      label: "Open @vdadfit",
-    },
+    links: [instagram("vdadfit")],
   },
   {
     id: "blitz",
@@ -142,12 +182,12 @@ export const NPCS: Npc[] = [
     look: "fan",
     about: "Football",
     lines: [
-      "Vivek! You're just in time for kickoff.",
-      "Sundays are for the Steelers, your hometown team. Black and " +
-        "gold, all the way!",
+      "Just in time for kickoff! Grab a seat.",
+      "Sundays are for the Steelers, Vivek's hometown team. Black " +
+        "and gold, all the way!",
       "And Saturdays are for college football, which means Penn " +
         "State, of course.",
-      "Whoever's playing, your spot on the couch is saved.",
+      "Whoever's playing, there's always a seat saved for Vivek.",
     ],
   },
   {
@@ -159,19 +199,108 @@ export const NPCS: Npc[] = [
     look: "gamer",
     about: "Video games",
     lines: [
-      "Vivek! Pull up a chair. Your taste in games is all over the " +
-        "map, and I love it.",
-      "You grew up on story games: Wizard101, and the classic " +
-        "platformers and monster-catching adventures on handheld " +
-        "consoles.",
-      "That's how you fell for old low-poly games. Now you love " +
-        "ROM-hacking classics like Spyro the Dragon and Crash " +
-        "Bandicoot.",
-      "These days you're dropping into Fortnite, clutching rounds " +
-        "in VALORANT and building in Minecraft.",
+      "Pull up a chair! Vivek's taste in games is all over the map, " +
+        "and I love it.",
+      "Vivek grew up on story games: Super Mario Galaxy, Pokémon on " +
+        "the 3DS, and Wizard101.",
+      "That's where the love of old low-poly games comes from. Now " +
+        "Vivek loves ROM-hacking classics like Spyro the Dragon, " +
+        "Crash Bandicoot, and Super Mario 64.",
+      "These days, you'll find Vivek dropping into Fortnite, " +
+        "clutching rounds in VALORANT and building in Minecraft.",
       "Ever notice the low-poly look all over this galaxy? Now you " +
         "know where it comes from.",
     ],
+  },
+  // On the Experience planet, one at the door of each hut, telling
+  // you about Vivek's role there.
+  {
+    id: "hex",
+    planet: "experience",
+    hut: "hackpsu",
+    at: AT_THE_DOOR,
+    name: "Hex",
+    look: "hacker",
+    about: "HackPSU",
+    lines: [
+      "Welcome to HackPSU! We run Penn State's largest student-run " +
+        "hackathon.",
+      "Vivek has been our Communications Director since December " +
+        "2026, running our communications and messaging.",
+      "That means getting hackathon news out to Penn State students, " +
+        "school departments, and other universities.",
+      "Before that, from August to December 2026, Vivek was a " +
+        "Marketing Organizer, promoting the hackathon across social " +
+        "media.",
+      "Want to see what we're up to? Press F for our website, or G " +
+        "for our Instagram!",
+    ],
+    links: [
+      { url: "https://hackpsu.org/", label: "Open hackpsu.org" },
+      instagram("hack_psu"),
+    ],
+  },
+  {
+    id: "atlas",
+    planet: "experience",
+    hut: "ccsg",
+    at: AT_THE_DOOR,
+    name: "Atlas",
+    look: "delegate",
+    about: "CCSG",
+    lines: [
+      "Welcome to CCSG, the Council of Commonwealth Student " +
+        "Governments!",
+      "We serve students at Penn State's Commonwealth Campuses.",
+      "Vivek has been our Student Affairs Director since September " +
+        "2026.",
+      "Working with our delegates, Vivek makes sure students at " +
+        "every Penn State campus are accounted for.",
+      "In student affairs, Vivek works to improve students' lives " +
+        "outside the classroom.",
+      "Press F to see what we're up to on Instagram!",
+    ],
+    links: [instagram("ccsg_psu")],
+  },
+  {
+    id: "dink",
+    planet: "experience",
+    hut: "pickleball",
+    at: AT_THE_DOOR,
+    name: "Dink",
+    look: "athlete",
+    about: "Pickleball Club",
+    lines: [
+      "Grab a paddle! Welcome to the Penn State Behrend Pickleball " +
+        "Club.",
+      "Vivek was our Vice President in fall 2025, then our President " +
+        "in spring 2026.",
+      "Vivek ran our intramural tournaments throughout the semester.",
+      "Vivek also worked with other clubs to get more students " +
+        "involved and active.",
+      "Press F to check out the club on Instagram!",
+    ],
+    links: [instagram("pickleballatpsb")],
+  },
+  {
+    id: "sage",
+    planet: "experience",
+    hut: "behrend-sga",
+    at: AT_THE_DOOR,
+    name: "Sage",
+    look: "senator",
+    about: "Behrend SGA",
+    lines: [
+      "Welcome to the Penn State Behrend Student Government " +
+        "Association!",
+      "Vivek served as one of our Senators from September 2025 to " +
+        "May 2026.",
+      "As a Senator, Vivek advocated for students and served as a " +
+        "liaison between the student body and administrators.",
+      "Vivek was a voting member of the Senate, too.",
+      "Press F to visit Behrend SGA on Instagram!",
+    ],
+    links: [instagram("behrend_sga")],
   },
 ];
 
@@ -180,8 +309,8 @@ const spots = new Map<string, Placement>();
 
 /**
  * Where `npc` stands, from their planet's center. Out in the open,
- * they face the side the camera sees; in a den, out of its front.
- * Worked out once, then kept.
+ * they face the side the camera sees; in a den, out of its front;
+ * by a hut, out from its door. Worked out once, then kept.
  */
 export function spotOf(npc: Npc) {
   let spot = spots.get(npc.id);
@@ -190,12 +319,29 @@ export function spotOf(npc: Npc) {
     if (!planet) throw new Error(`No planet "${npc.planet}"`);
     if ("direction" in npc) {
       spot = standFacingView(planet, npc.direction, NPC_BODY.radius);
+    } else if ("hut" in npc) {
+      const home = homeOf(npc.planet, npc.hut, (landmark) =>
+        landmark.kind === "hut" && landmark.id === npc.hut,
+      );
+      // Drop them on the ground there, since the ground curves away
+      // from the hut, and face them out past the door.
+      const { position, quaternion } = landmarkSpot(planet, home);
+      const [x, z] = npc.at;
+      const feet = new Vector3(x, 0, z)
+        .applyQuaternion(quaternion)
+        .add(position);
+      const ahead = doorOf(planet, home, 6);
+      spot = standFacingView(
+        planet,
+        [feet.x, feet.y, feet.z],
+        NPC_BODY.radius,
+        [ahead.x, ahead.y, ahead.z],
+      );
     } else {
       const { den } = npc;
-      const home = (LANDMARKS[npc.planet] ?? []).find(
-        (landmark) => landmark.kind === "den" && landmark.hobby === den,
+      const home = homeOf(npc.planet, `${den} den`, (landmark) =>
+        landmark.kind === "den" && landmark.hobby === den,
       );
-      if (!home) throw new Error(`No ${den} den on "${npc.planet}"`);
       const { position, quaternion } = landmarkSpot(planet, home);
       const [x, z] = npc.at;
       spot = {
@@ -208,4 +354,15 @@ export function spotOf(npc: Npc) {
     spots.set(npc.id, spot);
   }
   return spot;
+}
+
+/** The landmark on `planetId` that someone lives in or by. */
+function homeOf(
+  planetId: string,
+  name: string,
+  test: (landmark: Landmark) => boolean,
+) {
+  const home = (LANDMARKS[planetId] ?? []).find(test);
+  if (!home) throw new Error(`No ${name} on "${planetId}"`);
+  return home;
 }

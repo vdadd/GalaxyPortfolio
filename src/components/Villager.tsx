@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshStandardMaterial } from "three";
-import type { Look } from "../data/npcs";
+import { isHobbyLook, type Look } from "../data/npcs";
 import { textTexture } from "../utils/textTexture";
 import { HobbyHeadwear, HobbyHeld, HobbyLayer } from "./HobbyOutfits";
 import { paint } from "./landmarks/materials";
+import { RoleHeadwear, RoleHeld, RoleLayer } from "./RoleOutfits";
 
 /** How someone is feeling right now. Npcs.tsx sets it each frame. */
 export type Mood = {
@@ -13,7 +14,8 @@ export type Mood = {
 };
 
 // Each look's colors. The parts that make a look its own (hats,
-// vests, tools) are drawn below, and in HobbyOutfits.tsx.
+// vests, tools) are drawn below, and in HobbyOutfits.tsx and
+// RoleOutfits.tsx.
 type Outfit = {
   skin: MeshStandardMaterial;
   hair: MeshStandardMaterial;
@@ -73,6 +75,38 @@ const OUTFITS: Record<Look, Outfit> = {
     pants: "#2f3650",
     shoes: "#ff5d73",
   }),
+  hacker: outfit({
+    skin: "#e0ac82",
+    hair: "#2b1d14",
+    shirt: "#3f6fd1", // a hackathon hoodie
+    cuffs: "#2f57a8",
+    pants: "#3a3f4b",
+    shoes: "#f2f2f2",
+  }),
+  delegate: outfit({
+    skin: "#c68e6a",
+    hair: "#3a2618",
+    shirt: "#24365e", // a navy suit
+    cuffs: "#f2f2f2", // shirt cuffs
+    pants: "#24365e",
+    shoes: "#3a2414",
+  }),
+  athlete: outfit({
+    skin: "#f0c29b",
+    hair: "#c58b4a",
+    shirt: "#4fae6b", // a polo shirt
+    cuffs: "#3f8f58",
+    pants: "#f2f2f2",
+    shoes: "#5cc8ff",
+  }),
+  senator: outfit({
+    skin: "#a0663f",
+    hair: "#1a1410",
+    shirt: "#7a2638", // a maroon blazer
+    cuffs: "#f2f2f2",
+    pants: "#2e2e35",
+    shoes: "#1c1c1c",
+  }),
 };
 
 type Colors = Record<Exclude<keyof Outfit, "sleeves">, string> & {
@@ -116,6 +150,10 @@ const WAVING: Record<Look, number> = {
   lifter: 0,
   fan: 1,
   gamer: 0,
+  hacker: 1,
+  delegate: 0,
+  athlete: 1,
+  senator: 0,
 };
 
 type VillagerProps = { look: Look; mood: { current: Mood } };
@@ -293,10 +331,13 @@ function Face({ outfit }: { outfit: Outfit }) {
 
 type HeadwearProps = { look: Look; outfit: Outfit };
 
-/** A flat cap and a mustache, a hard hat, or a hobby hat. */
+/** A flat cap and a mustache, a hard hat, or a hobby or role's. */
 function Headwear({ look, outfit }: HeadwearProps) {
   if (look === "builder") return <HardHat />;
-  if (look !== "attendant") return <HobbyHeadwear look={look} />;
+  if (look !== "attendant") {
+    if (isHobbyLook(look)) return <HobbyHeadwear look={look} />;
+    return <RoleHeadwear look={look} />;
+  }
   const navy = paint("#2b3a67");
   return (
     <>
@@ -442,14 +483,16 @@ function Overalls() {
 function Layer({ look }: { look: Look }) {
   if (look === "attendant") return <Vest />;
   if (look === "builder") return <Overalls />;
-  return <HobbyLayer look={look} />;
+  if (isHobbyLook(look)) return <HobbyLayer look={look} />;
+  return <RoleLayer look={look} />;
 }
 
 /** What the busy hand holds: a parking sign, a telescope... */
 function Held({ look }: { look: Look }) {
   if (look === "attendant") return <ParkingSign />;
   if (look === "builder") return <Telescope />;
-  return <HobbyHeld look={look} />;
+  if (isHobbyLook(look)) return <HobbyHeld look={look} />;
+  return <RoleHeld look={look} />;
 }
 
 /** A square blue "P" sign on a pole, held at the bottom. */

@@ -1,0 +1,338 @@
+import type { RoleLook } from "../data/npcs";
+import { GOLD, IRON, METAL, TIMBER, paint } from "./landmarks/materials";
+
+// The Experience planet's people: what they wear on their heads and
+// over their clothes, and what they hold. Villager.tsx draws the
+// rest. Each draws in the same space as the part it goes on.
+
+const WHITE = paint("#f4f4f4");
+const DARK = paint("#26262c");
+const HACK_BLUE = paint("#3f6fd1");
+const COURT_GREEN = paint("#4fae6b");
+
+// The body's front and its middle's height, as in Villager.tsx.
+const FRONT = 0.21 * 0.85;
+const CHEST = 0.7;
+
+/** Glasses or a visor, on the head; or nothing. */
+export function RoleHeadwear({ look }: { look: RoleLook }) {
+  switch (look) {
+    case "hacker":
+      return <Glasses />;
+    case "athlete":
+      return (
+        <>
+          {/* The band round the head, and the brim. */}
+          <mesh
+            material={COURT_GREEN}
+            position-y={0.13}
+            scale={[0.335, 1, 0.318]}
+          >
+            <cylinderGeometry args={[1, 1, 0.07, 14, 1, true]} />
+          </mesh>
+          <Brim material={WHITE} y={0.11} />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+type BrimProps = { material: typeof WHITE; y: number };
+
+/** The half-round brim of a visor, out over the eyes. */
+function Brim({ material, y }: BrimProps) {
+  return (
+    <mesh
+      material={material}
+      position={[0, y, 0.2]}
+      rotation-x={0.15}
+      scale={[1.3, 1, 1]}
+    >
+      <cylinderGeometry
+        args={[0.2, 0.2, 0.02, 12, 1, false, -Math.PI / 2, Math.PI]}
+      />
+    </mesh>
+  );
+}
+
+/** Round glasses, over the eyes in Villager.tsx's face. */
+function Glasses() {
+  return (
+    <group position-y={-0.01}>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh material={DARK} position={[side * 0.125, 0, 0.325]}>
+            <torusGeometry args={[0.065, 0.012, 5, 14]} />
+          </mesh>
+          {/* The arm, back to the ear. */}
+          <mesh
+            material={DARK}
+            position={[side * 0.27, 0.01, 0.19]}
+            rotation-y={side * 0.55}
+          >
+            <boxGeometry args={[0.015, 0.015, 0.26]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh material={DARK} position={[0, 0.01, 0.335]}>
+        <boxGeometry args={[0.07, 0.015, 0.015]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Anything worn over the shirt: a badge, a suit's front... */
+export function RoleLayer({ look }: { look: RoleLook }) {
+  switch (look) {
+    case "hacker":
+      // A hoodie's hood, and a hackathon badge on a lanyard.
+      return (
+        <>
+          <mesh
+            material={HACK_BLUE}
+            position={[0, CHEST + 0.28, -0.13]}
+            scale={[0.2, 0.1, 0.1]}
+          >
+            <icosahedronGeometry args={[1, 1]} />
+          </mesh>
+          <Lanyard material={DARK} />
+          <mesh material={WHITE} position={[0, CHEST + 0.03, FRONT + 0.02]}>
+            <boxGeometry args={[0.09, 0.12, 0.012]} />
+          </mesh>
+          <mesh
+            material={HACK_BLUE}
+            position={[0, CHEST + 0.075, FRONT + 0.022]}
+          >
+            <boxGeometry args={[0.09, 0.03, 0.012]} />
+          </mesh>
+        </>
+      );
+    case "delegate":
+      return <Suit lapel="#1a2847" tie="#c8323c" />;
+    case "senator":
+      return <Suit lapel="#5e1c2b" tie="#1e3a6b" bow pin />;
+    case "athlete":
+      // A polo shirt's collar and buttons.
+      return (
+        <>
+          {[-1, 1].map((side) => (
+            <mesh
+              key={side}
+              material={WHITE}
+              position={[side * 0.05, CHEST + 0.28, 0.13]}
+              rotation={[-0.6, 0, side * 0.4]}
+            >
+              <boxGeometry args={[0.08, 0.04, 0.012]} />
+            </mesh>
+          ))}
+          {[0.2, 0.14].map((y) => (
+            <mesh
+              key={y}
+              material={WHITE}
+              position={[0, CHEST + y, FRONT + 0.003]}
+            >
+              <icosahedronGeometry args={[0.012, 0]} />
+            </mesh>
+          ))}
+        </>
+      );
+  }
+}
+
+/**
+ * A cord round the neck that hangs down the chest, for a badge to
+ * hang from.
+ */
+function Lanyard({ material }: { material: typeof WHITE }) {
+  return (
+    <>
+      <mesh
+        material={material}
+        position={[0, CHEST + 0.17, FRONT + 0.008]}
+        rotation-z={Math.PI}
+      >
+        <torusGeometry args={[0.08, 0.008, 4, 10, Math.PI]} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh
+          key={side}
+          material={material}
+          position={[side * 0.08, CHEST + 0.23, 0.165]}
+          rotation-x={-0.35}
+        >
+          <boxGeometry args={[0.016, 0.12, 0.01]} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+type SuitProps = {
+  lapel: string; // the jacket's lapels, a shade darker than it
+  tie: string;
+  bow?: boolean; // a bow tie, not a long one
+  pin?: boolean; // a gold pin on the lapel
+};
+
+/** A suit jacket's front: white shirt, lapels, and a tie. */
+function Suit({ lapel, tie, bow, pin }: SuitProps) {
+  const lapels = paint(lapel);
+  const tied = paint(tie);
+  return (
+    <>
+      {/* The shirt, showing in a V between the lapels. */}
+      <mesh
+        material={WHITE}
+        position={[0, CHEST + 0.21, 0.155]}
+        rotation={[-0.5, 0, Math.PI / 4]}
+      >
+        <boxGeometry args={[0.12, 0.12, 0.01]} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh
+          key={side}
+          material={lapels}
+          position={[side * 0.06, CHEST + 0.15, FRONT + 0.004]}
+          rotation-z={-side * 0.35}
+        >
+          <boxGeometry args={[0.045, 0.2, 0.012]} />
+        </mesh>
+      ))}
+      {bow ? (
+        // Two wings and a knot, under the chin.
+        <group position={[0, CHEST + 0.25, 0.16]}>
+          {[-1, 1].map((side) => (
+            <mesh
+              key={side}
+              material={tied}
+              position-x={side * 0.035}
+              scale={[0.04, 0.03, 0.015]}
+            >
+              <icosahedronGeometry args={[1, 0]} />
+            </mesh>
+          ))}
+          <mesh material={tied}>
+            <icosahedronGeometry args={[0.016, 0]} />
+          </mesh>
+        </group>
+      ) : (
+        <>
+          <mesh material={tied} position={[0, CHEST + 0.23, 0.165]}>
+            <icosahedronGeometry args={[0.022, 0]} />
+          </mesh>
+          <mesh material={tied} position={[0, CHEST + 0.1, FRONT + 0.008]}>
+            <boxGeometry args={[0.045, 0.22, 0.012]} />
+          </mesh>
+        </>
+      )}
+      {pin && (
+        <mesh material={GOLD} position={[0.1, CHEST + 0.12, FRONT + 0.012]}>
+          <icosahedronGeometry args={[0.018, 0]} />
+        </mesh>
+      )}
+    </>
+  );
+}
+
+/** What the busy hand holds, kept upright, its front toward +z. */
+export function RoleHeld({ look }: { look: RoleLook }) {
+  switch (look) {
+    case "hacker":
+      return <Megaphone />;
+    case "delegate":
+      return <Clipboard />;
+    case "athlete":
+      return <Paddle />;
+    case "senator":
+      return <Gavel />;
+  }
+}
+
+/** For getting the word out: held by its handle, aimed ahead. */
+function Megaphone() {
+  return (
+    <group position-z={0.03}>
+      <mesh material={DARK} position-y={0.03}>
+        <boxGeometry args={[0.03, 0.1, 0.04]} />
+      </mesh>
+      {/* The horn, wide end forward, with a blue band round it. */}
+      <group position-y={0.1} rotation-x={Math.PI / 2}>
+        <mesh material={WHITE} position-y={0.06}>
+          <cylinderGeometry args={[0.085, 0.03, 0.22, 12]} />
+        </mesh>
+        <mesh material={HACK_BLUE} position-y={0.15}>
+          <cylinderGeometry args={[0.09, 0.09, 0.035, 12]} />
+        </mesh>
+        <mesh material={DARK} position-y={0.169}>
+          <cylinderGeometry args={[0.075, 0.075, 0.004, 12]} />
+        </mesh>
+        <mesh material={DARK} position-y={-0.07}>
+          <cylinderGeometry args={[0.03, 0.025, 0.05, 8]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** A clipboard with notes on it. */
+function Clipboard() {
+  return (
+    <group position={[0, 0.06, 0.06]}>
+      <mesh material={paint("#b07a45")}>
+        <boxGeometry args={[0.16, 0.22, 0.014]} />
+      </mesh>
+      <mesh material={WHITE} position={[0, -0.01, 0.009]}>
+        <boxGeometry args={[0.13, 0.17, 0.004]} />
+      </mesh>
+      {[0.04, 0.0, -0.04, -0.08].map((y) => (
+        <mesh key={y} material={METAL} position={[0, y, 0.012]}>
+          <boxGeometry args={[0.09, 0.008, 0.002]} />
+        </mesh>
+      ))}
+      <mesh material={IRON} position={[0, 0.105, 0.012]}>
+        <boxGeometry args={[0.06, 0.03, 0.02]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A pickleball paddle, held by the grip, face forward. */
+function Paddle() {
+  return (
+    <group position-z={0.03}>
+      <mesh material={DARK} position-y={0.02}>
+        <cylinderGeometry args={[0.022, 0.022, 0.13, 6]} />
+      </mesh>
+      <mesh
+        material={paint("#2a7de1")}
+        position-y={0.2}
+        rotation-x={Math.PI / 2}
+        scale={[1, 1, 1.25]}
+      >
+        <cylinderGeometry args={[0.09, 0.09, 0.018, 14]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A gavel, held by the handle, head up. */
+function Gavel() {
+  return (
+    <group position-z={0.03}>
+      <mesh material={paint("#b07a45")} position-y={0.06}>
+        <cylinderGeometry args={[0.018, 0.018, 0.22, 6]} />
+      </mesh>
+      <group position-y={0.19} rotation-z={Math.PI / 2}>
+        <mesh material={TIMBER}>
+          <cylinderGeometry args={[0.045, 0.045, 0.15, 10]} />
+        </mesh>
+        {[-0.05, 0.05].map((y) => (
+          <mesh key={y} material={GOLD} position-y={y}>
+            <cylinderGeometry args={[0.048, 0.048, 0.015, 10]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}

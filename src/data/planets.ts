@@ -26,6 +26,6 @@ export const PLANETS: Planet[] = [
   { id: "welcome",    name: "Welcome",             position: [0, 0, 0],      radius: 12, color: "#f2d16b" },
   { id: "about",      name: "About Me",            position: [-22, -18, -48], radius: 10, color: "#7ccf5a" },
   { id: "projects",   name: "Projects",            position: [-50, 6, -24],  radius: 14, color: "#4aa8e8" },
-  { id: "experience", name: "Experience",          position: [48, -6, -20],  radius: 11, color: "#f29e4c" },
+  { id: "experience", name: "Experience",          position: [48, -6, -20],  radius: 13, color: "#f29e4c" },
   { id: "interests",  name: "Hobbies & Interests", position: [16, 16, -58],  radius: 12, color: "#b98cf0" },
 ];

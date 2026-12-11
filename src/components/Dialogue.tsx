@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NPCS, type Npc } from "../data/npcs";
+import { LINK_KEYS, NPCS, type Npc } from "../data/npcs";
 import { useTravel } from "../store";
 
 /** What the person you're talking to says, a box at a time. */
@@ -55,12 +55,12 @@ function Speech({ npc, onDone }: SpeechProps) {
           <kbd className="prompt-key">E</kbd>
           {last ? "Bye!" : "Next"}
         </span>
-        {npc.link && (
-          <span>
-            <kbd className="prompt-key">F</kbd>
-            {npc.link.label}
+        {(npc.links ?? []).map((link, i) => (
+          <span key={link.url}>
+            <kbd className="prompt-key">{LINK_KEYS[i]}</kbd>
+            {link.label}
           </span>
-        )}
+        ))}
         <span className="speech-count">
           {line + 1} / {npc.lines.length}
         </span>

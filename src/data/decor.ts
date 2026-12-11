@@ -3,7 +3,7 @@ import { fromStar } from "../utils/placement";
 import { scatterDecor, type DecorItem } from "../utils/scatter";
 import { aroundPond, pondsFor, seedFrom } from "../utils/terrain";
 import { clearingsFor } from "./landmarks";
-import { NPCS } from "./npcs";
+import { NPCS, spotOf } from "./npcs";
 import { pathsFor } from "./paths";
 import { LANDING_FROM_STAR, type Planet } from "./planets";
 import { DECOR_SOLIDS } from "./solids";
@@ -41,8 +41,11 @@ export function decorFor(planet: Planet) {
     const rooms = [
       { middle: new Vector3(...fromStar(planet, along)), reach: ROOM },
       ...npcs.flatMap((npc) => {
-        if (!("direction" in npc)) return [];
-        const middle = new Vector3(...npc.direction);
+        if ("den" in npc) return [];
+        const middle =
+          "direction" in npc
+            ? new Vector3(...npc.direction)
+            : spotOf(npc).position.clone();
         return [{ middle, reach: NPC_ROOM }];
       }),
     ];

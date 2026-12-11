@@ -22,6 +22,9 @@ export type Landmark = { direction: Vec3 } & (
       size?: number;
       sign?: string[];
       flag?: string;
+      // Given when someone stands at the door: they find the hut by
+      // it, and its trail comes right up to the step.
+      id?: string;
     }
   | { kind: "cottage" }
   | { kind: "workshop" }
@@ -47,10 +50,10 @@ export const FOOTPRINT: Record<Landmark["kind"], number> = {
 // One spot per Experience hut. Add a spot when you add an entry.
 // The nearest to where you land comes first.
 const HUT_SPOTS: Vec3[] = [
-  [-0.64, 0.33, 0.69],
-  [-0.08, 0.89, -0.45],
-  [-0.78, 0.57, -0.28],
-  [-0.83, -0.44, 0.34],
+  [-0.52, 0.76, 0.39],
+  [0.01, 0.94, -0.34],
+  [-0.67, -0.25, 0.7],
+  [-0.99, 0.13, -0.08],
 ];
 
 /** Every planet's landmarks, by planet id. */
@@ -77,6 +80,7 @@ export const LANDMARKS: Record<string, Landmark[]> = {
   projects: [{ kind: "workshop", direction: [-0.53, 0.77, 0.35] }],
   experience: EXPERIENCE.map((entry, i) => ({
     kind: "hut",
+    id: entry.id,
     direction: HUT_SPOTS[i],
     roof: entry.roof,
     flag: entry.roof,
@@ -149,13 +153,30 @@ export function landmarkSpot(planet: Planet, landmark: Landmark) {
 }
 
 /**
- * The ground `out` units in front of a den's bottom step, as a
- * direction from its planet's center: where its path comes in.
+ * Does a landmark's trail come up to its front? A den's does, and
+ * so does a hut's when someone stands at its door.
  */
-export function doorOf(planet: Planet, den: Landmark, out: number) {
-  const spot = landmarkSpot(planet, den);
-  const steps = DEN.stepDepth * DEN.steps;
-  return new Vector3(0, 0, DEN.depth / 2 + steps + out)
+export function hasDoorway(landmark: Landmark) {
+  if (landmark.kind === "den") return true;
+  return landmark.kind === "hut" && landmark.id !== undefined;
+}
+
+// How far out from its middle a hut's door step reaches, at full
+// size (see Hut.tsx).
+const HUT_STEP = 1.82;
+
+/**
+ * The ground `out` units in front of a den's bottom step or a hut's
+ * door step, as a direction from its planet's center: where its
+ * path comes in.
+ */
+export function doorOf(planet: Planet, home: Landmark, out: number) {
+  const spot = landmarkSpot(planet, home);
+  const front =
+    home.kind === "hut"
+      ? HUT_STEP * (home.size ?? 1)
+      : DEN.depth / 2 + DEN.stepDepth * DEN.steps;
+  return new Vector3(0, 0, front + out)
     .applyQuaternion(spot.quaternion)
     .add(spot.position)
     .normalize();
