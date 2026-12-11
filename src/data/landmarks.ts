@@ -26,7 +26,6 @@ export type Landmark = { direction: Vec3 } & (
       // it, and its trail comes right up to the step.
       id?: string;
     }
-  | { kind: "cottage" }
   | { kind: "workshop" }
   | {
       // An open hut you walk into, with someone inside.
@@ -42,7 +41,6 @@ export type Landmark = { direction: Vec3 } & (
 export const FOOTPRINT: Record<Landmark["kind"], number> = {
   signpost: 1.2,
   hut: 2.5,
-  cottage: 2.6,
   workshop: 4,
   den: 3,
 };
@@ -63,7 +61,6 @@ export const LANDMARKS: Record<string, Landmark[]> = {
       kind: "signpost",
       direction: [-0.32, 0.07, 0.95],
       arrows: [
-        { label: "About Me", to: "about" },
         { label: "Projects", to: "projects" },
         { label: "Experience", to: "experience" },
         { label: "Hobbies", to: "interests" },
@@ -76,7 +73,6 @@ export const LANDMARKS: Record<string, Landmark[]> = {
       size: 0.8,
     },
   ],
-  about: [{ kind: "cottage", direction: [-0.21, 0.81, 0.55] }],
   projects: [{ kind: "workshop", direction: [-0.53, 0.77, 0.35] }],
   experience: EXPERIENCE.map((entry, i) => ({
     kind: "hut",

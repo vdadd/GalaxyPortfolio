@@ -46,8 +46,6 @@ export function shapesOf(landmark: Landmark): Shape[] {
       };
       return [hut, board];
     }
-    case "cottage":
-      return [{ at: [0, 0], half: [1.9, 1.6], top: 4.6 }];
     case "workshop":
       return [
         { at: [0, 0], half: [2.45, 1.75], top: 5.5 }, // the building

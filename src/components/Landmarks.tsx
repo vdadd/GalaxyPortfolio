@@ -7,7 +7,6 @@ import {
 import type { Planet } from "../data/planets";
 import type { Placement } from "../utils/placement";
 import { GameRoom } from "./landmarks/Arcade";
-import { Cottage } from "./landmarks/Cottage";
 import { Den } from "./landmarks/Den";
 import { FootballRoom } from "./landmarks/Football";
 import { GymRoom } from "./landmarks/Gym";
@@ -62,8 +61,6 @@ function Model({ planet, landmark, spot }: ModelProps) {
           flag={landmark.flag}
         />
       );
-    case "cottage":
-      return <Cottage />;
     case "workshop":
       return <Workshop />;
     case "den":

@@ -16,7 +16,6 @@ export const PONDS: Record<string, PondSpot[]> = {
     { direction: [0.36, -0.48, 0.8], size: 3.8 },
     { direction: [0.03, 0.99, -0.13], size: 3.8 },
   ],
-  about: [{ direction: [-0.79, 0.07, 0.61], size: 3 }],
   projects: [
     { direction: [-0.25, -0.34, 0.91], size: 3.8 },
     { direction: [-0.98, 0.15, 0.15], size: 3.8 },
