@@ -114,3 +114,116 @@ html, body, #root {
   pointer-events: none; /* clicks pass through to the scene */
   z-index: 500;
 }
+
+/* ---------- "Press E" prompt ---------- */
+.prompt {
+  display: grid;
+  gap: 6px;
+  color: white;
+  font: 600 15px system-ui, sans-serif;
+  white-space: nowrap;
+  /* Hidden until it's shown: a little low and small, then it rises
+     and grows into place as it fades in. */
+  opacity: 0;
+  transform: translateY(8px) scale(0.85);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.prompt.shown {
+  opacity: 1;
+  transform: none;
+}
+
+.prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 14px 5px 5px;
+  border-radius: 999px; /* fully rounded ends */
+  background: rgba(19, 38, 74, 0.85); /* the travel menu's navy */
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+/* Drawn like a key on a keyboard: a light cap with a darker edge
+   showing under it. */
+.prompt-key {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #13264a;
+  font: 800 15px system-ui, sans-serif;
+  box-shadow: 0 3px 0 #9db4d6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt { transform: none; transition: opacity 150ms ease-out; }
+}
+
+/* ---------- What people say ---------- */
+.speech {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 900; /* over the labels, under the travel menu */
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 32px));
+  padding: 16px 20px 14px;
+  transform: translateX(-50%);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(19, 38, 74, 0.94); /* the travel menu's navy */
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  color: white;
+  font: 16px/1.5 system-ui, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  animation: speech-in 160ms ease-out;
+}
+
+.speech-name {
+  margin-bottom: 6px;
+  color: #ffd76a;
+  font-weight: 700;
+}
+
+.speech-about {
+  margin-left: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.speech p {
+  margin: 0 0 12px;
+}
+
+.speech-keys {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.speech-keys span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speech-keys .speech-count {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@keyframes speech-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speech { animation: none; }
+}

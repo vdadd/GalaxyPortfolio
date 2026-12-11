@@ -55,7 +55,7 @@ function blocksAView(point: Vector3) {
  * (square to the direction of travel) onto the bubble's edge, so the
  * route curves around the planet instead of through it.
  */
-function pushClear(point: Vector3, heading: Vector3) {
+export function pushClear(point: Vector3, heading: Vector3) {
   for (const p of PLANETS) {
     const center = centerOf(p);
     const safe = p.radius + CAMERA_CLEARANCE;
@@ -94,7 +94,8 @@ export function flightPath(start: Vector3, to: Planet) {
     const points: Vector3[] = [];
     for (let i = 0; i <= count; i++) {
       const point = path.getPointAt(i / count);
-      pushClear(point, path.getTangentAt(i / count));
+      // Leave the start alone: the camera is there right now.
+      if (i > 0) pushClear(point, path.getTangentAt(i / count));
       points.push(point);
     }
     path = new CatmullRomCurve3(points, false, "centripetal");

@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from "three";
-import type { Planet } from "../data/planets";
+import { LAUNCH_STAR_DIRECTION, type Planet } from "../data/planets";
 import { viewPoint } from "./flight";
 import { groundRadius, seedFrom } from "./terrain";
 
@@ -8,6 +8,23 @@ type Vec3 = [number, number, number];
 const Y_AXIS = new Vector3(0, 1, 0);
 
 export type Placement = { position: Vector3; quaternion: Quaternion };
+
+/**
+ * The direction from the center of `planet` to its ground `along`
+ * units from its Launch Star, toward the side the camera sees.
+ */
+export function fromStar(planet: Planet, along: number): Vec3 {
+  const star = new Vector3(...LAUNCH_STAR_DIRECTION).normalize();
+  const center = new Vector3(...planet.position);
+  const view = viewPoint(planet).sub(center).normalize();
+  // Swing the direction of the star toward the camera. On a
+  // sphere, walking a distance d turns you by d / radius radians.
+  const axis = new Vector3().crossVectors(star, view).normalize();
+  const angle = along / planet.radius;
+  const swing = new Quaternion().setFromAxisAngle(axis, angle);
+  const [x, y, z] = star.applyQuaternion(swing).toArray();
+  return [x, y, z];
+}
 
 /**
  * Stand a landmark on a planet with its front (+z) turned toward the

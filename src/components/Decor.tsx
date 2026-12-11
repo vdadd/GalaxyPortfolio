@@ -15,10 +15,9 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type Planet as PlanetData } from "../data/planets";
-import { scatterDecor, type DecorKind } from "../utils/scatter";
-import { clearingsFor } from "../data/landmarks";
+import type { DecorKind } from "../utils/scatter";
+import { decorFor } from "../data/decor";
 import { placeOnSurface } from "../utils/surface";
-import { seedFrom } from "../utils/terrain";
 
 /**
  * Glue several simple shapes into one, so a whole tree canopy is a single shape.
@@ -120,7 +119,7 @@ export function Decor({ planet }: { planet: PlanetData }) {
       flower: emptyBatch(),
       tuft: emptyBatch(),
     };
-    for (const item of scatterDecor(planet.radius, seedFrom(planet.id), clearingsFor(planet.id))) {
+    for (const item of decorFor(planet)) {
       const { position, quaternion } = placeOnSurface(item.direction, item.ground);
       // Stand it upright on the surface, then give it its own random turn.
       quaternion.multiply(new Quaternion().setFromAxisAngle(Y_AXIS, item.yaw));
@@ -131,7 +130,7 @@ export function Decor({ planet }: { planet: PlanetData }) {
     // Both tree kinds share one trunk shape, so their trunks go in one batch.
     const trunks = [...byKind.roundTree.matrices, ...byKind.pineTree.matrices];
     return { ...byKind, trunks };
-  }, [planet.radius, planet.id]);
+  }, [planet]);
 
   const { roundTree, pineTree, bush, rock, flower, tuft, trunks } = batches;
   // 8 draw calls per planet, no matter how many plants and rocks it has.

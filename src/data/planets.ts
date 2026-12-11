@@ -11,6 +11,13 @@ export const START_PLANET_ID = "welcome";
 // Where the Launch Star floats on every planet, as a direction from the planet's
 // center: up, right and toward the camera side. Decor keeps the ground under it clear.
 export const LAUNCH_STAR_DIRECTION: [number, number, number] = [0.6, 0.6, 0.5];
+// Its middle floats this far above the top of its stone pad. The
+// star and the flight that pulls you up into it both use this.
+export const STAR_FLOAT = 3;
+// You land this far from the Launch Star, toward the side the
+// camera sees, facing the star. The ground behind you is kept open
+// (see decor.ts), so the camera has room to follow.
+export const LANDING_FROM_STAR = 2.6;
 
 // Planets are about 10x a person's height across (a person is ~1 unit), so there's
 // room to walk around in Phase 4. Gaps of 20-40 units between them leave room for

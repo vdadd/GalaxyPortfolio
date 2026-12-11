@@ -1,0 +1,299 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Matrix4, Vector3, type Group } from "three";
+import {
+  LANDING_FROM_STAR,
+  PLANETS,
+  type Planet,
+} from "../data/planets";
+import { NPCS, spotOf } from "../data/npcs";
+import { player, useTravel } from "../store";
+import { floorUnder, pushOut, solidsFor } from "../utils/collide";
+import { groundProbe } from "../utils/ground";
+import { useInteractions } from "../utils/interact";
+import {
+  isHeld,
+  useKeyboard,
+  wasPressed,
+  type Action,
+} from "../utils/keyboard";
+import {
+  flyTrip,
+  planTrip,
+  REDUCE_MOTION,
+  type Trip,
+} from "../utils/launch";
+import { fromStar, standFacingView } from "../utils/placement";
+import { Character } from "./Character";
+import { Trail } from "./Trail";
+
+// How far out from your middle you reach, for bumping into things.
+const RADIUS = 0.3;
+
+// Top speeds, in units per second.
+const WALK = 4.5;
+const RUN = 8; // with Shift held
+// How fast you speed up and slow down, in units per second, every
+// second. Speed changes steadily instead of jumping, like a real
+// body's would: you push off, and you take a step or two to stop.
+const SPEED_UP = 16;
+const SLOW_DOWN = 22;
+// In the air your feet can't push, so you keep most of your speed.
+const AIR_GRIP = 0.25;
+const TURN = 2.8; // fastest turn with A or D, in radians per second
+const TURN_UP = 14; // how fast turning starts and stops
+// How fast your body turns to face the way you walk, in radians
+// per second: S turns you around in about a third of a second.
+const FACE = 10;
+// How fast you turn to face someone you are talking to.
+const FACE_THEM = 4;
+
+const JUMP = 7.5; // how fast you leave the ground, units per second
+const GRAVITY = 20; // how much faster you fall each second
+// Walking downhill, the ground drops away a little every frame.
+// Within this many units of it you stay on it, instead of falling
+// for a moment and losing the chance to jump.
+const SNAP = 0.35;
+// A slow frame (say, after switching back to this tab) counts as
+// this many seconds at most, so you never leap through a hill.
+const MAX_STEP = 0.05;
+// A Launch Star flight sets you down this far above the ground, to
+// fall the rest of the way and land.
+const DROP = 4;
+// While flying, your body takes the pose of a leap upward (one arm
+// reaching out ahead) at this climbing speed.
+const FLY_POSE = 4;
+
+type Body = {
+  planet: Planet;
+  position: Vector3; // from the planet's center
+  // Along the ground: the way you're headed, which A and D turn
+  // and the camera stays behind, and the way your front points.
+  heading: Vector3;
+  facing: Vector3;
+  speed: number; // along heading; below 0 walking back with S
+  turning: number; // radians per second, above 0 to the left
+  climb: number; // speed straight up (+) or down (-)
+  onGround: boolean;
+};
+
+/**
+ * You, just arrived on `planet`: a few steps from its Launch Star,
+ * facing it, with your back to the camera.
+ */
+function arrive(planet: Planet): Body {
+  const direction = fromStar(planet, LANDING_FROM_STAR);
+  const spot = standFacingView(planet, direction, 0.4);
+  // The spot faces the camera (+z), so face the other way.
+  const away = new Vector3(0, 0, -1).applyQuaternion(spot.quaternion);
+  return {
+    planet,
+    position: spot.position,
+    heading: away,
+    facing: away.clone(),
+    speed: 0,
+    turning: 0,
+    climb: 0,
+    onGround: false,
+  };
+}
+
+/** Take away the part of `v` along `up`, and make it 1 unit long. */
+function flatten(v: Vector3, up: Vector3) {
+  return v.addScaledVector(up, -v.dot(up)).normalize();
+}
+
+/** 1 if only `plus` is held, -1 if only `minus` is, else 0. */
+function keyAxis(plus: Action, minus: Action) {
+  return Number(isHeld(plus)) - Number(isHeld(minus));
+}
+
+/** Move `value` toward `target`, changing it by at most `step`. */
+function approach(value: number, target: number, step: number) {
+  if (value < target) return Math.min(value + step, target);
+  return Math.max(value - step, target);
+}
+
+// Reused every frame, so walking doesn't create garbage.
+const up = new Vector3();
+const toward = new Vector3();
+const last = new Vector3();
+const moved = new Vector3();
+const cross = new Vector3();
+const side = new Vector3();
+const basis = new Matrix4();
+
+/**
+ * Turn `v` around `up`, toward `to`, by at most `most` radians.
+ * Both lie along the ground.
+ */
+function turnToward(
+  v: Vector3,
+  to: Vector3,
+  up: Vector3,
+  most: number,
+) {
+  // The angle is signed: + turns left, - turns right.
+  cross.crossVectors(v, to);
+  const angle = Math.atan2(cross.dot(up), v.dot(to));
+  v.applyAxisAngle(up, Math.max(-most, Math.min(most, angle)));
+}
+
+/** You: walking, running and jumping on the planet you're on. */
+export function Player() {
+  useKeyboard();
+  useInteractions();
+  const planetId = useTravel((s) => s.currentPlanetId);
+  const planet = PLANETS.find((p) => p.id === planetId) ?? PLANETS[0];
+  const groundAt = useMemo(() => groundProbe(planet), [planet]);
+  const solids = useMemo(() => solidsFor(planet), [planet]);
+  const body = useRef<Body | null>(null);
+  const trip = useRef<Trip | null>(null);
+  const group = useRef<Group>(null);
+
+  useFrame((_, delta) => {
+    const model = group.current;
+    if (!model) return;
+    const dt = Math.min(delta, MAX_STEP);
+    // Just got to this planet? Fly there: from the Launch Star you
+    // left, or at the very start, down from the sky.
+    if (body.current?.planet !== planet) {
+      const leaving = body.current?.planet ?? null;
+      const landing = arrive(planet);
+      // Land from DROP units up, and fall the rest of the way.
+      landing.position.setLength(landing.position.length() + DROP);
+      const { position, facing } = landing;
+      trip.current = REDUCE_MOTION
+        ? null
+        : planTrip(leaving, model, planet, position, facing);
+      body.current = landing;
+      if (!trip.current) useTravel.getState().setFlying(false);
+    }
+
+    const t = trip.current;
+    if (t && flyTrip(t, dt, model)) {
+      // Tell the camera, the trail and the body where you are.
+      player.position.copy(model.position);
+      player.up.copy(t.up);
+      player.route = t.launched ? t.route : null;
+      player.along = t.along;
+      player.speed = 0;
+      player.turning = 0;
+      player.climb = FLY_POSE;
+      player.onGround = false;
+      return;
+    }
+    if (t) {
+      // Arrived, DROP units up. From here you fall like after a
+      // jump, and can walk off once you land.
+      trip.current = null;
+      player.route = null;
+      useTravel.getState().setFlying(false);
+    }
+    const b = body.current;
+    const { menuOpen, flying, talkingTo } = useTravel.getState();
+    const playing = !menuOpen && !flying && !talkingTo;
+
+    // W and S set the speed you want, and Shift runs. S walks you
+    // back toward the camera.
+    const ahead = playing ? keyAxis("forward", "back") : 0;
+    const want = ahead * (isHeld("run") ? RUN : WALK);
+    // Getting faster the way you're already going is pushing off.
+    // Anything else, letting go or turning back, is braking.
+    const sameWay = want * b.speed >= 0;
+    const faster = Math.abs(want) > Math.abs(b.speed);
+    const rate = sameWay && faster ? SPEED_UP : SLOW_DOWN;
+    const grip = b.onGround ? 1 : AIR_GRIP;
+    b.speed = approach(b.speed, want, rate * grip * dt);
+
+    // A and D turn you left and right, easing in and out of it.
+    const across = playing ? keyAxis("left", "right") : 0;
+    b.turning = approach(b.turning, across * TURN, TURN_UP * dt);
+
+    // Turn around the up under your feet, body and all.
+    up.copy(b.position).normalize();
+    b.heading.applyAxisAngle(up, b.turning * dt);
+    b.facing.applyAxisAngle(up, b.turning * dt);
+
+    // Your body turns to face the way you walk: ahead for W, back
+    // toward the camera for S. Standing still, it stays put.
+    const way = ahead !== 0 ? ahead : Math.sign(b.speed);
+    if (way !== 0) {
+      toward.copy(b.heading).multiplyScalar(way);
+      turnToward(b.facing, toward, up, FACE * dt);
+    }
+    // Talking to someone? Turn to face them. The camera stays
+    // behind your heading, so it swings round behind you too.
+    const npc = NPCS.find((n) => n.id === talkingTo);
+    if (npc?.planet === planet.id) {
+      toward.copy(spotOf(npc).position).sub(b.position);
+      flatten(toward, up);
+      turnToward(b.heading, toward, up, FACE_THEM * dt);
+      turnToward(b.facing, toward, up, FACE_THEM * dt);
+    }
+    last.copy(b.position);
+    b.position.addScaledVector(b.heading, b.speed * dt);
+    // Trees, rocks and buildings are solid: walk into one and you
+    // slide along it instead of going through. Squeezed between
+    // two, you stay where you were.
+    if (!pushOut(solids, b.position, RADIUS)) b.position.copy(last);
+    // Bumping into something costs you the speed it stopped.
+    moved.subVectors(b.position, last);
+    if (dt > 0) b.speed = moved.dot(b.heading) / dt;
+
+    // Read the jump key every frame, so a press in midair is used
+    // up instead of making you jump by itself after you land.
+    const jump = wasPressed("jump");
+    if (jump && playing && b.onGround) {
+      b.climb = JUMP;
+      b.onGround = false;
+    }
+    // Gravity pulls toward the planet's center, wherever you are.
+    b.climb -= GRAVITY * dt;
+
+    // Walking moved you, so "up" points a little differently now.
+    up.copy(b.position).normalize();
+    let height = b.position.length() + b.climb * dt;
+    // The ground, or something low you've stepped up onto.
+    const floor = floorUnder(solids, b.position, RADIUS);
+    const ground = Math.max(groundAt(up), floor);
+    const stick = b.onGround && height - ground < SNAP;
+    if (height <= ground || stick) {
+      height = ground;
+      b.climb = 0;
+      b.onGround = true;
+    } else {
+      b.onGround = false;
+    }
+    b.position.copy(up).multiplyScalar(height);
+    flatten(b.heading, up);
+    flatten(b.facing, up);
+
+    // Stand the model there: its +y along up, its +z (the front)
+    // along facing, and its +x square to both.
+    model.position.set(...planet.position).add(b.position);
+    side.crossVectors(up, b.facing);
+    basis.makeBasis(side, up, b.facing);
+    model.quaternion.setFromRotationMatrix(basis);
+
+    // Tell the camera and the walk animation what you're doing.
+    player.position.copy(model.position);
+    player.up.copy(up);
+    player.heading.copy(b.heading);
+    player.facing.copy(b.facing);
+    // The walk animation wants your speed the way you face.
+    player.speed = b.speed * b.facing.dot(b.heading);
+    player.turning = b.turning;
+    player.climb = b.climb;
+    player.onGround = b.onGround;
+  });
+
+  return (
+    <>
+      <group ref={group}>
+        <Character />
+      </group>
+      <Trail />
+    </>
+  );
+}

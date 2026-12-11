@@ -8,14 +8,23 @@ export function TravelMenu() {
   const closeMenu = useTravel((s) => s.closeMenu);
   const travelTo = useTravel((s) => s.travelTo);
 
-  // While the menu is open, the Escape key closes it.
+  // While the menu is open, Escape or E (the key that opened it)
+  // closes it. This listens in the capture phase, which runs before
+  // the game's own key listener, and stops the key there: otherwise
+  // the game would see that same E and open the menu right back up.
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMenu();
+      // Holding E down repeats it. Only a fresh press counts.
+      const isE = e.code === "KeyE" && !e.repeat;
+      if (e.key !== "Escape" && !isE) return;
+      e.stopPropagation();
+      closeMenu();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey); // clean up on close
+    // true: listen in the capture phase.
+    window.addEventListener("keydown", onKey, true);
+    // Stop listening when the menu closes.
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [menuOpen, closeMenu]);
 
   if (!menuOpen) return null;
@@ -24,7 +33,8 @@ export function TravelMenu() {
   const destinations = PLANETS.filter((p) => p.id !== currentPlanetId);
 
   return (
-    // Clicking the dark backdrop closes the menu; clicks inside the panel don't.
+    // Clicking the dark backdrop closes the menu; clicks inside the
+    // panel don't.
     <div className="travel-backdrop" onClick={closeMenu}>
       <div
         className="travel-menu"
@@ -38,8 +48,14 @@ export function TravelMenu() {
         <ul>
           {destinations.map((p, i) => (
             <li key={p.id}>
-              <button autoFocus={i === 0} onClick={() => travelTo(p.id)}>
-                <span className="travel-dot" style={{ background: p.color }} />
+              <button
+                autoFocus={i === 0}
+                onClick={() => travelTo(p.id)}
+              >
+                <span
+                  className="travel-dot"
+                  style={{ background: p.color }}
+                />
                 {p.name}
               </button>
             </li>

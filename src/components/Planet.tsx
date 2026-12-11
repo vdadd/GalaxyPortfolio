@@ -4,9 +4,11 @@ import { Html } from "@react-three/drei";
 import { Vector3 } from "three";
 import { PLANETS, type Planet as PlanetData } from "../data/planets";
 import { makeTerrainGeometry, seedFrom } from "../utils/terrain";
+import { isCloseUp } from "../store";
 import { Decor } from "./Decor";
 import { LaunchStar } from "./LaunchStar";
 import { Landmarks } from "./Landmarks";
+import { Npcs } from "./Npcs";
 
 const LABEL_HEIGHT = 5; // above the planet's base radius, clear of the tallest trees
 const SPHERES = PLANETS.map((p) => ({ center: new Vector3(...p.position), radius: p.radius }));
@@ -46,7 +48,8 @@ export function Planet({ data }: { data: PlanetData }) {
     const el = label.current;
     if (!el) return;
     const blocked = SPHERES.some((s) => lineHitsSphere(camera.position, labelPoint, s.center, s.radius));
-    const opacity = blocked ? "0" : "1";
+    // Close behind you, the labels hide with the far-off planets.
+    const opacity = blocked || isCloseUp() ? "0" : "1";
     if (el.style.opacity !== opacity) el.style.opacity = opacity; // only touch the page when it changes
   });
 
@@ -70,6 +73,7 @@ export function Planet({ data }: { data: PlanetData }) {
       <Decor planet={data} />
       <LaunchStar planet={data} />
       <Landmarks planet={data} />
+      <Npcs planet={data} />
       {/* zIndexRange keeps labels at z-index 0-100 (drei's default is ~16 million),
           so the travel menu (z-index 1000) can sit on top of them. */}
       {eventsReady && (
