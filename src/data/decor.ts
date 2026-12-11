@@ -36,13 +36,15 @@ export function decorFor(planet: Planet) {
     // Taken out after the layout is made, not kept out while it's
     // made, so the rest of the planet keeps the very same layout.
     const along = LANDING_FROM_STAR + ROOM_PAST;
+    // (People inside a den are kept clear by its clearing.)
     const npcs = NPCS.filter((npc) => npc.planet === planet.id);
     const rooms = [
       { middle: new Vector3(...fromStar(planet, along)), reach: ROOM },
-      ...npcs.map((npc) => ({
-        middle: new Vector3(...npc.direction),
-        reach: NPC_ROOM,
-      })),
+      ...npcs.flatMap((npc) => {
+        if (!("direction" in npc)) return [];
+        const middle = new Vector3(...npc.direction);
+        return [{ middle, reach: NPC_ROOM }];
+      }),
     ];
     const paths = pathsFor(planet);
     const ponds = pondsFor(planet.radius, seed);

@@ -47,7 +47,7 @@ function Speech({ npc, onDone }: SpeechProps) {
     >
       <div className="speech-name">
         {npc.name}
-        <span className="speech-about">{npc.project}</span>
+        <span className="speech-about">{npc.about}</span>
       </div>
       <p>{npc.lines[line]}</p>
       <div className="speech-keys">
@@ -55,10 +55,10 @@ function Speech({ npc, onDone }: SpeechProps) {
           <kbd className="prompt-key">E</kbd>
           {last ? "Bye!" : "Next"}
         </span>
-        {npc.repo && (
+        {npc.link && (
           <span>
             <kbd className="prompt-key">F</kbd>
-            Open on GitHub
+            {npc.link.label}
           </span>
         )}
         <span className="speech-count">

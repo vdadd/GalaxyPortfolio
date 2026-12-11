@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import type { Group } from "three";
+import type { Group, MeshStandardMaterial } from "three";
 import type { Look } from "../data/npcs";
 import { textTexture } from "../utils/textTexture";
+import { HobbyHeadwear, HobbyHeld, HobbyLayer } from "./HobbyOutfits";
 import { paint } from "./landmarks/materials";
 
 /** How someone is feeling right now. Npcs.tsx sets it each frame. */
@@ -12,26 +13,84 @@ export type Mood = {
 };
 
 // Each look's colors. The parts that make a look its own (hats,
-// vests, tools) are drawn below.
-const OUTFITS = {
-  attendant: {
-    skin: paint("#f0c29b"),
-    hair: paint("#6b4226"),
-    shirt: paint("#9cc8ea"),
-    cuffs: paint("#7fb0d8"),
-    pants: paint("#2f3650"),
-    shoes: paint("#24242a"),
-  },
-  builder: {
-    skin: paint("#8d5a3b"),
-    hair: paint("#2a1c14"),
-    shirt: paint("#c8553d"), // a red flannel shirt
-    cuffs: paint("#a8432f"),
-    pants: paint("#3f6fb5"), // denim overalls
-    shoes: paint("#6b4a2b"), // work boots
-  },
+// vests, tools) are drawn below, and in HobbyOutfits.tsx.
+type Outfit = {
+  skin: MeshStandardMaterial;
+  hair: MeshStandardMaterial;
+  shirt: MeshStandardMaterial;
+  sleeves: MeshStandardMaterial;
+  cuffs: MeshStandardMaterial;
+  pants: MeshStandardMaterial;
+  shoes: MeshStandardMaterial;
 };
-type Outfit = (typeof OUTFITS)[Look];
+const OUTFITS: Record<Look, Outfit> = {
+  attendant: outfit({
+    skin: "#f0c29b",
+    hair: "#6b4226",
+    shirt: "#9cc8ea",
+    cuffs: "#7fb0d8",
+    pants: "#2f3650",
+    shoes: "#24242a",
+  }),
+  builder: outfit({
+    skin: "#8d5a3b",
+    hair: "#2a1c14",
+    shirt: "#c8553d", // a red flannel shirt
+    cuffs: "#a8432f",
+    pants: "#3f6fb5", // denim overalls
+    shoes: "#6b4a2b", // work boots
+  }),
+  musician: outfit({
+    skin: "#c98b62",
+    hair: "#3b2a1e",
+    shirt: "#d9a441", // a mustard sweater
+    cuffs: "#b8862f",
+    pants: "#4a5a7a",
+    shoes: "#3a2a20",
+  }),
+  lifter: outfit({
+    skin: "#a86b45",
+    hair: "#1f1a17",
+    shirt: "#2f2f36", // a tank top: bare arms
+    sleeves: "#a86b45",
+    cuffs: "#e94f4f", // sweatbands
+    pants: "#8b8f98", // joggers
+    shoes: "#f2f2f2",
+  }),
+  fan: outfit({
+    skin: "#f0c29b",
+    hair: "#8a5a2b",
+    shirt: "#1c1c22", // a black and gold jersey
+    cuffs: "#f2b632",
+    pants: "#d8d2c0",
+    shoes: "#2a2a2a",
+  }),
+  gamer: outfit({
+    skin: "#7a4a2e",
+    hair: "#14110f",
+    shirt: "#5b4bc4", // a comfy hoodie
+    cuffs: "#4a3ba8",
+    pants: "#2f3650",
+    shoes: "#ff5d73",
+  }),
+};
+
+type Colors = Record<Exclude<keyof Outfit, "sleeves">, string> & {
+  sleeves?: string; // same as the shirt if not given
+};
+
+/** The paints for an outfit, from its colors. */
+function outfit(colors: Colors): Outfit {
+  return {
+    skin: paint(colors.skin),
+    hair: paint(colors.hair),
+    shirt: paint(colors.shirt),
+    sleeves: paint(colors.sleeves ?? colors.shirt),
+    cuffs: paint(colors.cuffs),
+    pants: paint(colors.pants),
+    shoes: paint(colors.shoes),
+  };
+}
 
 const DARK = paint("#1f1f24");
 const WHITE = paint("#ffffff");
@@ -50,7 +109,14 @@ const HEAD = 1.36;
 // Right, then left. They face +z, so +x is their left.
 const SIDES = [-1, 1];
 // The hand that's free to wave. The other one holds something.
-const WAVING = { attendant: 1, builder: 0 };
+const WAVING: Record<Look, number> = {
+  attendant: 1,
+  builder: 0,
+  musician: 1,
+  lifter: 0,
+  fan: 1,
+  gamer: 0,
+};
 
 type VillagerProps = { look: Look; mood: { current: Mood } };
 
@@ -105,7 +171,7 @@ export function Villager({ look, mood }: VillagerProps) {
           >
             <capsuleGeometry args={[BODY_RADIUS, 0.24, 4, 10]} />
           </mesh>
-          {look === "attendant" ? <Vest /> : <Overalls />}
+          <Layer look={look} />
           {SIDES.map((side, i) => (
             <group
               key={side}
@@ -155,7 +221,7 @@ function Leg({ outfit }: { outfit: Outfit }) {
 function Arm({ outfit }: { outfit: Outfit }) {
   return (
     <>
-      <mesh material={outfit.shirt} position-y={-0.16}>
+      <mesh material={outfit.sleeves} position-y={-0.16}>
         <capsuleGeometry args={[0.07, 0.2, 3, 8]} />
       </mesh>
       <mesh material={outfit.cuffs} position-y={-0.3}>
@@ -227,9 +293,10 @@ function Face({ outfit }: { outfit: Outfit }) {
 
 type HeadwearProps = { look: Look; outfit: Outfit };
 
-/** A flat cap and a mustache, or a hard hat. */
+/** A flat cap and a mustache, a hard hat, or a hobby hat. */
 function Headwear({ look, outfit }: HeadwearProps) {
   if (look === "builder") return <HardHat />;
+  if (look !== "attendant") return <HobbyHeadwear look={look} />;
   const navy = paint("#2b3a67");
   return (
     <>
@@ -371,9 +438,18 @@ function Overalls() {
   );
 }
 
-/** What the busy hand holds: a parking sign, or a telescope. */
+/** Anything worn over the shirt: a vest, overalls, and so on. */
+function Layer({ look }: { look: Look }) {
+  if (look === "attendant") return <Vest />;
+  if (look === "builder") return <Overalls />;
+  return <HobbyLayer look={look} />;
+}
+
+/** What the busy hand holds: a parking sign, a telescope... */
 function Held({ look }: { look: Look }) {
-  return look === "attendant" ? <ParkingSign /> : <Telescope />;
+  if (look === "attendant") return <ParkingSign />;
+  if (look === "builder") return <Telescope />;
+  return <HobbyHeld look={look} />;
 }
 
 /** A square blue "P" sign on a pole, held at the bottom. */

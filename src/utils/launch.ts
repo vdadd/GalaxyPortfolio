@@ -19,8 +19,15 @@ import { standFacingView } from "./placement";
 const FLY_SPEED = 30;
 const FLY_MIN = 2;
 const FLY_MAX = 4;
-// Seconds spent being pulled up into the star before you launch.
-const RISE = 0.6;
+// Leaving, you are pulled up into the star over RISE seconds. Then
+// it winds up for WIND_UP seconds: it spins faster and faster with
+// you in it, and draws back DRAW units, away from the way it will
+// send you, like a stone in a slingshot. Then it lets go. You spin
+// round WIND_TURNS times with it.
+export const RISE = 0.6;
+export const WIND_UP = 0.7;
+export const DRAW = 0.8;
+const WIND_TURNS = 1;
 // Leaving, you shoot this far up and this far toward where you're
 // going, before the arc between the planets.
 const OUT_UP = 10;
@@ -65,7 +72,7 @@ export const REDUCE_MOTION = window.matchMedia(
 export type Trip = {
   route: CatmullRomCurve3; // where your middle goes, world space
   seconds: number; // how long flying the route takes
-  rise: number; // seconds pulled up into the star first (or 0)
+  rise: number; // seconds rising into the star and winding up
   lead: number; // how far along the route you start, 0 to 1
   time: number; // seconds since it began
   from: Vector3; // your feet when it began, world space
@@ -119,6 +126,14 @@ function headFirst(
   front.copy(up).addScaledVector(ahead, -up.dot(ahead)).negate();
   front.normalize().applyAxisAngle(ahead, spin);
   return stand(ahead, front, out);
+}
+
+/**
+ * How wound up a Launch Star is, `time` seconds after you start to
+ * rise into it: 0 until it starts winding up, 1 as it lets go.
+ */
+export function windUp(time: number) {
+  return Math.min(Math.max((time - RISE) / WIND_UP, 0), 1);
 }
 
 /** The middle of `planet`'s Launch Star, and its up, world space. */
@@ -240,7 +255,7 @@ export function planTrip(
   return {
     route,
     seconds: Math.min(Math.max(seconds, FLY_MIN), FLY_MAX),
-    rise: leaving ? RISE : 0,
+    rise: leaving ? RISE + WIND_UP : 0,
     lead,
     time: 0,
     from: model.position.clone(),
@@ -265,11 +280,16 @@ export function flyTrip(trip: Trip, dt: number, model: Object3D) {
 
   if (trip.time < trip.rise) {
     // Pulled up into the star, tipping over to fly head first.
-    const r = smooth(trip.time / trip.rise);
+    const r = smooth(trip.time / RISE);
+    // Then it winds up: you spin round with it, faster and faster,
+    // and it draws you back.
+    const wound = windUp(trip.time);
+    const spin = WIND_TURNS * 2 * Math.PI * wound * wound;
     route.getTangentAt(0, ahead);
-    headFirst(ahead, trip.startUp, 0, flying);
+    headFirst(ahead, trip.startUp, spin, flying);
     model.quaternion.slerpQuaternions(trip.fromTurn, flying, r);
-    route.getPointAt(0, middle).addScaledVector(ahead, -MIDDLE);
+    route.getPointAt(0, middle);
+    middle.addScaledVector(ahead, -MIDDLE - DRAW * smooth(wound));
     model.position.lerpVectors(trip.from, middle, r);
     return true;
   }
@@ -290,8 +310,12 @@ export function flyTrip(trip: Trip, dt: number, model: Object3D) {
   trip.up.addScaledVector(ahead, -trip.up.dot(ahead)).normalize();
 
   // Corkscrew whole turns, done by the time you start to land, so
-  // you come out of them belly down.
-  const spin = TURNS * 2 * Math.PI * smooth(u / (1 - LAND));
+  // you come out of them belly down. Out of a star you are spinning
+  // already, so it starts fast and slows down. From the sky, it
+  // speeds up first.
+  const x = Math.min(u / (1 - LAND), 1);
+  const turned = trip.rise > 0 ? 1 - (1 - x) ** 2 : smooth(x);
+  const spin = TURNS * 2 * Math.PI * turned;
   headFirst(ahead, trip.up, spin, flying);
   // Then turn feet first.
   const land = smooth((u - (1 - LAND)) / LAND);

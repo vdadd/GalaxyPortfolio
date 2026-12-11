@@ -1,13 +1,18 @@
-import { useMemo } from "react";
-import { FOOTPRINT, LANDMARKS, type Landmark } from "../data/landmarks";
+import {
+  LANDMARKS,
+  landmarkSpot,
+  type Hobby,
+  type Landmark,
+} from "../data/landmarks";
 import type { Planet } from "../data/planets";
-import { standFacingView, type Placement } from "../utils/placement";
-import { Arcade } from "./landmarks/Arcade";
+import type { Placement } from "../utils/placement";
+import { GameRoom } from "./landmarks/Arcade";
 import { Cottage } from "./landmarks/Cottage";
-import { Goalpost } from "./landmarks/Goalpost";
-import { Gym } from "./landmarks/Gym";
+import { Den } from "./landmarks/Den";
+import { FootballRoom } from "./landmarks/Football";
+import { GymRoom } from "./landmarks/Gym";
 import { Hut } from "./landmarks/Hut";
-import { Music } from "./landmarks/Music";
+import { MusicRoom } from "./landmarks/Music";
 import { Signpost } from "./landmarks/Signpost";
 import { Workshop } from "./landmarks/Workshop";
 
@@ -25,17 +30,9 @@ export function Landmarks({ planet }: { planet: Planet }) {
 
 type StandingProps = { planet: Planet; landmark: Landmark };
 
-/** One landmark, stood up on its planet facing the camera. */
+/** One landmark, stood up on its planet. */
 function Standing({ planet, landmark }: StandingProps) {
-  const spot = useMemo(
-    () =>
-      standFacingView(
-        planet,
-        landmark.direction,
-        FOOTPRINT[landmark.kind],
-      ),
-    [planet, landmark],
-  );
+  const spot = landmarkSpot(planet, landmark);
   return (
     <group position={spot.position} quaternion={spot.quaternion}>
       <Model planet={planet} landmark={landmark} spot={spot} />
@@ -69,19 +66,31 @@ function Model({ planet, landmark, spot }: ModelProps) {
       return <Cottage />;
     case "workshop":
       return <Workshop />;
-    case "music":
-      return <Music />;
-    case "gym":
+    case "den":
       return (
-        <Gym
-          planetId={planet.id}
-          link={landmark.link}
+        <Den
+          planet={planet}
+          spot={spot}
+          roof={landmark.roof}
           sign={landmark.sign}
-        />
+          link={landmark.link}
+        >
+          <Inside hobby={landmark.hobby} />
+        </Den>
       );
-    case "goalpost":
-      return <Goalpost />;
-    case "arcade":
-      return <Arcade />;
+  }
+}
+
+/** What's inside a den, for its hobby. */
+function Inside({ hobby }: { hobby: Hobby }) {
+  switch (hobby) {
+    case "music":
+      return <MusicRoom />;
+    case "gym":
+      return <GymRoom />;
+    case "football":
+      return <FootballRoom />;
+    case "games":
+      return <GameRoom />;
   }
 }

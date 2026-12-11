@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { decorFor } from "../data/decor";
-import { FOOTPRINT, LANDMARKS } from "../data/landmarks";
+import { LANDMARKS, landmarkSpot } from "../data/landmarks";
 import { NPCS, spotOf } from "../data/npcs";
 import { LAUNCH_STAR_DIRECTION, type Planet } from "../data/planets";
 import {
@@ -64,8 +64,7 @@ export function solidsFor(planet: Planet) {
     add({ at: [0, 0], radius, top }, position, quaternion);
   }
   for (const landmark of LANDMARKS[planet.id] ?? []) {
-    const footprint = FOOTPRINT[landmark.kind];
-    const spot = standFacingView(planet, landmark.direction, footprint);
+    const spot = landmarkSpot(planet, landmark);
     for (const shape of shapesOf(landmark)) {
       add(shape, spot.position, spot.quaternion);
     }

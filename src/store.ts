@@ -52,6 +52,13 @@ export function isCloseUp() {
 }
 
 /**
+ * A launch from a Launch Star: the planet whose star sends you off,
+ * and the way it sends you (world space). Each launch makes a new
+ * one, so the star can tell a new launch from the last.
+ */
+export type Launch = { from: string; aim: Vector3 };
+
+/**
  * Where you are and how you're moving. The player writes it every
  * frame; the camera and the walk animation read it. It changes 60
  * times a second, so it's a plain object, not store state: nothing
@@ -70,4 +77,6 @@ export const player = {
   // how far along it you are (0 to 1). null on foot.
   route: null as CatmullRomCurve3 | null,
   along: 0,
+  // The latest launch, or null before the first.
+  launch: null as Launch | null,
 };

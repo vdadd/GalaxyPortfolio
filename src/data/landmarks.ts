@@ -1,12 +1,19 @@
+import { Vector3 } from "three";
+import { standFacingView, type Placement } from "../utils/placement";
 import type { Clearing } from "../utils/scatter";
 import { EXPERIENCE } from "./experience";
-import { LAUNCH_STAR_DIRECTION } from "./planets";
+import { LAUNCH_STAR_DIRECTION, type Planet } from "./planets";
+import { DEN } from "./solids";
 
 type Vec3 = [number, number, number];
 
+/** What a den on the Hobbies planet is for. */
+export type Hobby = "music" | "gym" | "football" | "games";
+
 // Each landmark stands at a direction from its planet's center. The
-// directions were picked to be on the side the camera sees when it
-// parks, on fairly flat ground, clear of the Launch Star.
+// directions were picked (by a search) on fairly flat ground, spread
+// out round the planet: at least 3 units of open ground between any
+// two landmarks, and clear of the Launch Star, ponds and people.
 export type Landmark = { direction: Vec3 } & (
   | { kind: "signpost"; arrows: { label: string; to: string }[] }
   | {
@@ -18,10 +25,14 @@ export type Landmark = { direction: Vec3 } & (
     }
   | { kind: "cottage" }
   | { kind: "workshop" }
-  | { kind: "music" }
-  | { kind: "gym"; link: string; sign: string[] }
-  | { kind: "goalpost" }
-  | { kind: "arcade" }
+  | {
+      // An open hut you walk into, with someone inside.
+      kind: "den";
+      hobby: Hobby;
+      roof: string;
+      sign: string[]; // on the front, over the way in
+      link?: string; // clicking the sign opens this
+    }
 );
 
 /** How far each kind reaches from its middle, in units. */
@@ -30,18 +41,16 @@ export const FOOTPRINT: Record<Landmark["kind"], number> = {
   hut: 2.5,
   cottage: 2.6,
   workshop: 4,
-  music: 2,
-  gym: 2.3,
-  goalpost: 1.8,
-  arcade: 1.2,
+  den: 3,
 };
 
 // One spot per Experience hut. Add a spot when you add an entry.
+// The nearest to where you land comes first.
 const HUT_SPOTS: Vec3[] = [
-  [0.03, 0.91, 0.42],
-  [-0.6, 0.73, 0.34],
-  [-0.78, 0.33, 0.54],
-  [-0.49, -0.27, 0.83],
+  [-0.64, 0.33, 0.69],
+  [-0.08, 0.89, -0.45],
+  [-0.78, 0.57, -0.28],
+  [-0.83, -0.44, 0.34],
 ];
 
 /** Every planet's landmarks, by planet id. */
@@ -49,7 +58,7 @@ export const LANDMARKS: Record<string, Landmark[]> = {
   welcome: [
     {
       kind: "signpost",
-      direction: [-0.35, 0.82, 0.45],
+      direction: [-0.32, 0.07, 0.95],
       arrows: [
         { label: "About Me", to: "about" },
         { label: "Projects", to: "projects" },
@@ -59,7 +68,7 @@ export const LANDMARKS: Record<string, Landmark[]> = {
     },
     {
       kind: "hut",
-      direction: [-0.65, 0.67, 0.36],
+      direction: [-0.54, 0.55, 0.64],
       roof: "#e0574a",
       size: 0.8,
     },
@@ -74,16 +83,37 @@ export const LANDMARKS: Record<string, Landmark[]> = {
     // The newest role goes on the sign.
     sign: [entry.name, entry.roles[0].title, entry.roles[0].dates],
   })),
+  // Dens: their open fronts face the Launch Star (see landmarkSpot).
   interests: [
-    { kind: "music", direction: [-0.58, 0, 0.81] },
     {
-      kind: "gym",
-      direction: [-0.63, 0.72, 0.28],
-      link: "https://www.instagram.com/vdadfit/",
-      sign: ["@vdadfit", "my fitness page", "click to visit"],
+      kind: "den",
+      hobby: "music",
+      direction: [0.94, 0.23, -0.25],
+      roof: "#8e6bd8",
+      sign: ["MUSIC ROOM"],
     },
-    { kind: "goalpost", direction: [-0.06, 0.91, 0.42] },
-    { kind: "arcade", direction: [-0.27, -0.37, 0.89] },
+    {
+      kind: "den",
+      hobby: "gym",
+      direction: [-0.44, -0.65, 0.62],
+      roof: "#d64b3f",
+      sign: ["@vdadfit", "my fitness page", "click to visit"],
+      link: "https://www.instagram.com/vdadfit/",
+    },
+    {
+      kind: "den",
+      hobby: "football",
+      direction: [-0.75, 0.61, -0.25],
+      roof: "#f2b632",
+      sign: ["GAME DAY"],
+    },
+    {
+      kind: "den",
+      hobby: "games",
+      direction: [-0.82, 0.16, 0.54],
+      roof: "#3fb8c9",
+      sign: ["GAME ROOM"],
+    },
   ],
 };
 
@@ -97,4 +127,36 @@ export function clearingsFor(planetId: string): Clearing[] {
       reach: FOOTPRINT[landmark.kind],
     })),
   ];
+}
+
+const spots = new Map<Landmark, Placement>();
+
+/**
+ * Where a landmark stands on `planet`. Most face the spot where
+ * the camera parks; a den's open front faces the Launch Star, the
+ * way you walk up from. Worked out once, then kept.
+ */
+export function landmarkSpot(planet: Planet, landmark: Landmark) {
+  let spot = spots.get(landmark);
+  if (!spot) {
+    const toward =
+      landmark.kind === "den" ? LAUNCH_STAR_DIRECTION : undefined;
+    const { direction, kind } = landmark;
+    spot = standFacingView(planet, direction, FOOTPRINT[kind], toward);
+    spots.set(landmark, spot);
+  }
+  return spot;
+}
+
+/**
+ * The ground `out` units in front of a den's bottom step, as a
+ * direction from its planet's center: where its path comes in.
+ */
+export function doorOf(planet: Planet, den: Landmark, out: number) {
+  const spot = landmarkSpot(planet, den);
+  const steps = DEN.stepDepth * DEN.steps;
+  return new Vector3(0, 0, DEN.depth / 2 + steps + out)
+    .applyQuaternion(spot.quaternion)
+    .add(spot.position)
+    .normalize();
 }

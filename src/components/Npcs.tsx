@@ -36,7 +36,7 @@ type PersonProps = { npc: Npc; planet: Planet };
 /**
  * One person, standing on the planet. Walk up and their prompt
  * shows: E to talk (Dialogue.tsx shows what they say), and F to
- * open their project's code, if it's public.
+ * open their link (the code of a project, say), if they have one.
  */
 function Person({ npc, planet }: PersonProps) {
   const isHere = useTravel((s) => s.currentPlanetId === planet.id);
@@ -61,7 +61,7 @@ function Person({ npc, planet }: PersonProps) {
   const actions = useMemo(
     () => [
       { key: "E", label: `Talk to ${npc.name}` },
-      ...(npc.repo ? [{ key: "F", label: "Open on GitHub" }] : []),
+      ...(npc.link ? [{ key: "F", label: npc.link.label }] : []),
     ],
     [npc],
   );
@@ -101,21 +101,21 @@ function Person({ npc, planet }: PersonProps) {
     mood.current.talking = talkingTo === npc.id;
   });
 
-  // F opens their code while their prompt is up or you're talking.
+  // F opens their link while their prompt is up or you're talking.
   // It's handled right in the key press, not in the next frame:
   // browsers only let a page open a tab straight from something
   // you did.
   useEffect(() => {
-    const repo = npc.repo;
-    if (!repo || !(prompting || talking)) return;
+    const url = npc.link?.url;
+    if (!url || !(prompting || talking)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "KeyF" || e.repeat) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      window.open(repo, "_blank", "noopener,noreferrer");
+      window.open(url, "_blank", "noopener,noreferrer");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [npc.repo, prompting, talking]);
+  }, [npc.link, prompting, talking]);
 
   return (
     <group position={spot.position} quaternion={spot.quaternion}>

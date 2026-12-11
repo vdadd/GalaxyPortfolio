@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { makeRandom } from "../utils/noise";
 import { seedFrom } from "../utils/terrain";
-import { FOOTPRINT, LANDMARKS } from "./landmarks";
+import { FOOTPRINT, LANDMARKS, doorOf } from "./landmarks";
 import { NPCS } from "./npcs";
 import { LAUNCH_STAR_DIRECTION, type Planet } from "./planets";
 import { PONDS } from "./ponds";
@@ -24,6 +24,10 @@ const WANDER_MOST = 1.2;
 const LOOP_WANDER = 1.4;
 // Paths keep at least this far from anything they only pass by.
 const GAP = 0.6;
+// The trail to a den stops this far out from its bottom step,
+// then runs straight in, right under it.
+const PORCH = 1.6;
+const UNDER = 0.3;
 
 /** Somewhere a path goes to, or must keep clear of. */
 type Spot = { dir: Vector3; room: number };
@@ -34,7 +38,9 @@ const cache = new Map<string, Path[]>();
  * A planet's paths: trails that branch out from the Launch Star
  * to every landmark and person, and one loop all the way round.
  * Worked out once, then kept. Paths run right up to the middle of
- * what they lead to, and buildings stand over their ends.
+ * what they lead to, and buildings stand over their ends. Dens are
+ * walked into, so their trails go round to the front, up to the
+ * steps.
  */
 export function pathsFor(planet: Planet) {
   const known = cache.get(planet.id);
@@ -42,21 +48,31 @@ export function pathsFor(planet: Planet) {
   const random = makeRandom(seedFrom(planet.id) + 77);
   const { radius } = planet;
 
-  // Where trails go: the star first, then landmarks and people.
+  // Where trails go: the star first, then landmarks and people
+  // out in the open. (The trail to a den reaches the people in it.)
+  const landmarks = LANDMARKS[planet.id] ?? [];
+  const dens = landmarks.filter((landmark) => landmark.kind === "den");
   const stops: Spot[] = [
     spot(LAUNCH_STAR_DIRECTION, LAUNCH_PAD.radius),
-    ...(LANDMARKS[planet.id] ?? []).map((landmark) =>
-      spot(landmark.direction, FOOTPRINT[landmark.kind] * 0.8),
+    ...landmarks.map((landmark) =>
+      landmark.kind === "den"
+        ? { dir: doorOf(planet, landmark, PORCH), room: 0.5 }
+        : spot(landmark.direction, FOOTPRINT[landmark.kind] * 0.8),
     ),
-    ...NPCS.filter((npc) => npc.planet === planet.id).map((npc) =>
-      spot(npc.direction, 0.6),
+    ...NPCS.flatMap((npc) =>
+      npc.planet === planet.id && "direction" in npc
+        ? [spot(npc.direction, 0.6)]
+        : [],
     ),
   ];
   // Paths never cross a pond: they bend round, just past its shore
-  // (which reaches out to about 1.34 times its size).
-  const ponds = (PONDS[planet.id] ?? []).map((pond) =>
-    spot(pond.direction, pond.size * 1.34 + 0.5),
-  );
+  // (which reaches out to about 1.34 times its size). Nor a den.
+  const blocked = [
+    ...(PONDS[planet.id] ?? []).map((pond) =>
+      spot(pond.direction, pond.size * 1.34 + 0.5),
+    ),
+    ...dens.map((den) => spot(den.direction, FOOTPRINT.den)),
+  ];
 
   const paths: Path[] = [];
   // Join the stops the shortest way that reaches them all: start
@@ -74,7 +90,7 @@ export function pathsFor(planet: Planet) {
     }
     const [to] = waiting.splice(best.to, 1);
     reached.push(to);
-    const others = [...stops, ...ponds].filter(
+    const others = [...stops, ...blocked].filter(
       (s) => s !== best.from && s !== to,
     );
     const points = trail(best.from.dir, to.dir, radius, random);
@@ -84,9 +100,9 @@ export function pathsFor(planet: Planet) {
 
   // The loop: a wobbly ring round the whole planet, turned to
   // pass as far as it can from every stop and pond.
-  const axis = ringAxis([...stops, ...ponds], radius);
+  const axis = ringAxis([...stops, ...blocked], radius);
   const ring = loop(axis, radius, random);
-  keepClear(ring, [...stops, ...ponds], radius, LOOP_WIDTH, true);
+  keepClear(ring, [...stops, ...blocked], radius, LOOP_WIDTH, true);
   paths.push({ points: ring, width: LOOP_WIDTH, loop: true });
 
   // And a trail from the nearest stop out to the loop, unless the
@@ -99,9 +115,19 @@ export function pathsFor(planet: Planet) {
     }
   }
   if (link.angle * radius > link.stop.room + LOOP_WIDTH * 2) {
-    const others = [...stops, ...ponds].filter((s) => s !== link.stop);
+    const others = [...stops, ...blocked].filter(
+      (s) => s !== link.stop,
+    );
     const points = trail(link.stop.dir, link.at, radius, random);
     keepClear(points, others, radius, TRAIL_WIDTH, false);
+    paths.push({ points, width: TRAIL_WIDTH, loop: false });
+  }
+
+  // Last, the trail to each den runs straight in from its stop.
+  for (const den of dens) {
+    const from = doorOf(planet, den, PORCH);
+    const to = doorOf(planet, den, -UNDER);
+    const points = straight(from, to, radius);
     paths.push({ points, width: TRAIL_WIDTH, loop: false });
   }
 
@@ -111,6 +137,16 @@ export function pathsFor(planet: Planet) {
 
 function spot(direction: [number, number, number], room: number) {
   return { dir: new Vector3(...direction).normalize(), room };
+}
+
+/** From `a` to `b` along the ground, without wandering. */
+function straight(a: Vector3, b: Vector3, radius: number) {
+  const count = Math.max(2, Math.ceil((a.angleTo(b) * radius) / STEP));
+  const points: Vector3[] = [];
+  for (let i = 0; i <= count; i++) {
+    points.push(a.clone().lerp(b, i / count).normalize());
+  }
+  return points;
 }
 
 /** Two gentle waves added up: a smooth, wandering -1 to 1. */

@@ -28,7 +28,8 @@ export function fromStar(planet: Planet, along: number): Vec3 {
 
 /**
  * Stand a landmark on a planet with its front (+z) turned toward the
- * spot where the camera parks. Returns a position and rotation in
+ * spot where the camera parks, or toward `toward` if given (a
+ * direction from the center). Returns a position and rotation in
  * the planet's own space, ready to hand to a <group>.
  *
  * Hills make the ground uneven, so this checks the ground in rings
@@ -40,6 +41,7 @@ export function standFacingView(
   planet: Planet,
   direction: Vec3,
   footprint: number,
+  toward?: Vec3,
 ): Placement {
   const seed = seedFrom(planet.id);
   const up = new Vector3(...direction).normalize();
@@ -64,13 +66,16 @@ export function standFacingView(
   }
   const position = up.clone().multiplyScalar(ground);
 
-  // Which way is the camera, along the ground? (Leave out the part
-  // that points up or down.)
+  // Which way is the camera (or `toward`), along the ground? (Leave
+  // out the part that points up or down.)
   const center = new Vector3(...planet.position);
-  const toCamera = viewPoint(planet).sub(center).sub(position);
-  toCamera.addScaledVector(up, -toCamera.dot(up));
+  const target = toward
+    ? new Vector3(...toward).normalize().multiplyScalar(planet.radius)
+    : viewPoint(planet).sub(center);
+  const ahead = target.sub(position);
+  ahead.addScaledVector(up, -ahead.dot(up));
   // Turn around `up` until the front faces that way.
-  const yaw = Math.atan2(toCamera.dot(east), toCamera.dot(north));
+  const yaw = Math.atan2(ahead.dot(east), ahead.dot(north));
   const turn = new Quaternion().setFromAxisAngle(Y_AXIS, yaw);
   return { position, quaternion: tilt.multiply(turn) };
 }

@@ -183,6 +183,7 @@ type GableRoofProps = {
   rise: number; // how high the ridge is above the wall tops
   base: number; // height of the wall tops
   material: Material;
+  gableMaterial?: Material; // the end triangles: plaster if not
 };
 
 /**
@@ -195,6 +196,7 @@ export function GableRoof({
   rise,
   base,
   material,
+  gableMaterial = PLASTER,
 }: GableRoofProps) {
   const half = depth / 2;
   const slope = Math.hypot(half, rise); // ridge down to a wall top
@@ -226,7 +228,7 @@ export function GableRoof({
   const out = (thick / 2) / slope;
   return (
     <group position-y={base}>
-      <mesh geometry={gable} material={PLASTER} />
+      <mesh geometry={gable} material={gableMaterial} />
       {[1, -1].map((side) => (
         <mesh
           key={side}

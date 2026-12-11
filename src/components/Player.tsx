@@ -173,6 +173,11 @@ export function Player() {
         : planTrip(leaving, model, planet, position, facing);
       body.current = landing;
       if (!trip.current) useTravel.getState().setFlying(false);
+      // Leaving by Launch Star? Tell it which way to send you.
+      if (leaving && trip.current) {
+        const aim = trip.current.route.getTangentAt(0);
+        player.launch = { from: leaving.id, aim };
+      }
     }
 
     const t = trip.current;
