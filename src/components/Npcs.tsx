@@ -115,7 +115,9 @@ function Person({ npc, planet }: PersonProps) {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const link = links[LINK_KEYS.indexOf(e.code.replace("Key", ""))];
       if (!link) return;
-      window.open(link.url, "_blank", "noopener,noreferrer");
+      // An email link opens the mail app, not an empty tab.
+      if (link.url.startsWith("mailto:")) window.location.href = link.url;
+      else window.open(link.url, "_blank", "noopener,noreferrer");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -67,10 +67,13 @@ export const LANDMARKS: Record<string, Landmark[]> = {
       ],
     },
     {
+      // Vivek's hut, with a guide at the door.
       kind: "hut",
+      id: "welcome",
       direction: [-0.54, 0.55, 0.64],
       roof: "#e0574a",
       size: 0.8,
+      sign: ["Vivek Dadi", "CS @ Penn State", "Class of 2028"],
     },
   ],
   projects: [{ kind: "workshop", direction: [-0.53, 0.77, 0.35] }],

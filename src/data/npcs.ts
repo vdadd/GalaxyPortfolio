@@ -20,6 +20,7 @@ export const HOBBY_LOOKS = [
   "gamer",
 ] as const;
 export const ROLE_LOOKS = [
+  "guide",
   "hacker",
   "delegate",
   "athlete",
@@ -36,8 +37,9 @@ export function isHobbyLook(look: Look): look is HobbyLook {
 
 /** A page to open, and what the prompt calls it. */
 export type Link = { url: string; label: string };
-// The keys that open someone's links, first link first.
-export const LINK_KEYS = ["F", "G"];
+// The keys that open someone's links, first link first. They sit
+// side by side on the keyboard.
+export const LINK_KEYS = ["F", "G", "H", "J"];
 
 /**
  * Someone you can walk up to and talk to, a box of text at a time.
@@ -53,7 +55,8 @@ export type Npc = {
   look: Look;
   about: string; // what they tell you about, under their name
   lines: string[];
-  // Pages to open, if any: F opens the first, G the second.
+  // Pages to open, if any: F opens the first, G the second, and
+  // so on (see LINK_KEYS).
   links?: Link[];
 } & (
   | { direction: Vec3 }
@@ -71,6 +74,42 @@ const instagram = (handle: string): Link => ({
 });
 
 export const NPCS: Npc[] = [
+  // On the Welcome planet, at the door of Vivek's hut: who Vivek
+  // is, and how to get in touch.
+  {
+    id: "nova",
+    planet: "welcome",
+    hut: "welcome",
+    at: [-1.05, 1.7],
+    name: "Nova",
+    look: "guide",
+    about: "About Vivek",
+    lines: [
+      "Welcome to the galaxy! I'm Nova. This whole place belongs " +
+        "to Vivek Dadi, so let me tell you a little about Vivek.",
+      "Vivek is a third-year Computer Science student at Penn " +
+        "State University, with an intended minor in Math.",
+      "Graduation is coming up in May 2028.",
+      "Until then, Vivek is open to part-time roles for Fall 2027 " +
+        "and Spring 2028, then full-time roles after graduating.",
+      "The fields Vivek is most excited about: software " +
+        "engineering, product management, and AI/ML.",
+      "To see more, hop on the Launch Star and visit Projects, " +
+        "Experience, or Hobbies & Interests!",
+      "Want to get in touch? Use the keys below for Vivek's " +
+        "GitHub, LinkedIn, email, and résumé.",
+    ],
+    links: [
+      { url: "https://github.com/vdadd", label: "Open GitHub" },
+      {
+        url: "https://www.linkedin.com/in/vivek-dadi/",
+        label: "Open LinkedIn",
+      },
+      { url: "mailto:vivekdadi05@gmail.com", label: "Email Vivek" },
+      // Served from public/, at the site's root.
+      { url: "/Vivek_Dadi_Resume.pdf", label: "Open résumé" },
+    ],
+  },
   {
     id: "parker",
     planet: "projects",

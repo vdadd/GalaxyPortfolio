@@ -202,8 +202,9 @@ html, body, #root {
 
 .speech-keys {
   display: flex;
+  flex-wrap: wrap; /* many links: a second row, not squashed words */
   align-items: center;
-  gap: 18px;
+  gap: 8px 18px;
   color: rgba(255, 255, 255, 0.8);
   font-size: 14px;
   font-weight: 600;
@@ -213,6 +214,7 @@ html, body, #root {
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .speech-keys .speech-count {

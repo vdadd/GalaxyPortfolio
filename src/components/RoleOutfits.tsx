@@ -1,22 +1,43 @@
+import { ExtrudeGeometry, MeshStandardMaterial, Shape } from "three";
 import type { RoleLook } from "../data/npcs";
 import { GOLD, IRON, METAL, TIMBER, paint } from "./landmarks/materials";
 
-// The Experience planet's people: what they wear on their heads and
-// over their clothes, and what they hold. Villager.tsx draws the
-// rest. Each draws in the same space as the part it goes on.
+// The Experience planet's people, and the guide on Welcome: what
+// they wear on their heads and over their clothes, and what they
+// hold. Villager.tsx draws the rest. Each draws in the same space
+// as the part it goes on.
 
 const WHITE = paint("#f4f4f4");
 const DARK = paint("#26262c");
 const HACK_BLUE = paint("#3f6fd1");
 const COURT_GREEN = paint("#4fae6b");
+// The tip of the guide's wand glows a little, like a Launch Star.
+const STAR_GLOW = new MeshStandardMaterial({
+  color: "#f4c44e",
+  emissive: "#f4c44e",
+  emissiveIntensity: 0.6,
+  flatShading: true,
+});
 
 // The body's front and its middle's height, as in Villager.tsx.
 const FRONT = 0.21 * 0.85;
 const CHEST = 0.7;
 
-/** Glasses or a visor, on the head; or nothing. */
+/** A beret, glasses or a visor, on the head; or nothing. */
 export function RoleHeadwear({ look }: { look: RoleLook }) {
   switch (look) {
+    case "guide":
+      // A beret, tipped to one side.
+      return (
+        <group position-y={0.2} rotation-z={0.18}>
+          <mesh material={paint("#2f4a8a")} scale={[1.05, 0.32, 1.05]}>
+            <sphereGeometry args={[0.36, 14, 8]} />
+          </mesh>
+          <mesh material={paint("#2f4a8a")} position-y={0.12}>
+            <cylinderGeometry args={[0.015, 0.02, 0.05, 5]} />
+          </mesh>
+        </group>
+      );
     case "hacker":
       return <Glasses />;
     case "athlete":
@@ -85,6 +106,27 @@ function Glasses() {
 /** Anything worn over the shirt: a badge, a suit's front... */
 export function RoleLayer({ look }: { look: RoleLook }) {
   switch (look) {
+    case "guide":
+      // A scarf, wrapped round the neck with one end hanging down.
+      return (
+        <>
+          <mesh
+            material={GOLD}
+            position-y={CHEST + 0.3}
+            rotation-x={Math.PI / 2}
+            scale={[1.1, 0.9, 1]}
+          >
+            <torusGeometry args={[0.14, 0.045, 6, 12]} />
+          </mesh>
+          <mesh
+            material={GOLD}
+            position={[0.08, CHEST + 0.17, FRONT + 0.02]}
+            rotation-z={0.12}
+          >
+            <boxGeometry args={[0.07, 0.18, 0.03]} />
+          </mesh>
+        </>
+      );
     case "hacker":
       // A hoodie's hood, and a hackathon badge on a lanyard.
       return (
@@ -238,6 +280,8 @@ function Suit({ lapel, tie, bow, pin }: SuitProps) {
 /** What the busy hand holds, kept upright, its front toward +z. */
 export function RoleHeld({ look }: { look: RoleLook }) {
   switch (look) {
+    case "guide":
+      return <StarWand />;
     case "hacker":
       return <Megaphone />;
     case "delegate":
@@ -247,6 +291,35 @@ export function RoleHeld({ look }: { look: RoleLook }) {
     case "senator":
       return <Gavel />;
   }
+}
+
+// A little five-pointed star, its face toward +z.
+const STAR = (() => {
+  const shape = new Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 0.08 : 0.035; // points, then dips
+    const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 0.025,
+    bevelEnabled: false,
+  });
+  geometry.center();
+  return geometry;
+})();
+
+/** A wand with a glowing star on top, for pointing the way. */
+function StarWand() {
+  return (
+    <group position-z={0.03}>
+      <mesh material={WHITE} position-y={0.1}>
+        <cylinderGeometry args={[0.012, 0.012, 0.32, 5]} />
+      </mesh>
+      <mesh geometry={STAR} material={STAR_GLOW} position-y={0.3} />
+    </group>
+  );
 }
 
 /** For getting the word out: held by its handle, aimed ahead. */

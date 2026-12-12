@@ -75,6 +75,14 @@ const OUTFITS: Record<Look, Outfit> = {
     pants: "#2f3650",
     shoes: "#ff5d73",
   }),
+  guide: outfit({
+    skin: "#d9a07a",
+    hair: "#3b2a1e",
+    shirt: "#3fa7a0", // a cozy teal sweater
+    cuffs: "#338a84",
+    pants: "#4a4f6a",
+    shoes: "#7a4a2e",
+  }),
   hacker: outfit({
     skin: "#e0ac82",
     hair: "#2b1d14",
@@ -150,6 +158,7 @@ const WAVING: Record<Look, number> = {
   lifter: 0,
   fan: 1,
   gamer: 0,
+  guide: 1,
   hacker: 1,
   delegate: 0,
   athlete: 1,
