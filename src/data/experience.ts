@@ -19,18 +19,17 @@ export const EXPERIENCE: Experience[] = [
     fullName: "HackPSU",
     roles: [
       {
-        title: "Communications Director",
-        dates: "Dec 2026 – present",
+        title: "Director of Communications",
+        dates: "Nov 2026 – present",
       },
-      { title: "Marketing Organizer", dates: "Aug – Dec 2026" },
+      { title: "Marketing Team Organizer", dates: "Sep – Nov 2026" },
     ],
     about: [
-      "HackPSU runs Penn State's largest student-run hackathon.",
-      "As Communications Director, I run our communications and " +
-        "messaging, and relay hackathon news to Penn State students, " +
-        "school departments, and other universities.",
-      "Before that, as a marketing organizer, I promoted the " +
-        "hackathon across social media.",
+      "HackPSU runs Penn State's largest hackathon, twice a year.",
+      "I handle messaging for the organization: to students, school " +
+        "departments, hackers, and other universities.",
+      "Before that, on the marketing team, I made content and tracked " +
+        "analytics to grow our reach online.",
     ],
     roof: "#4f7fd9",
   },
@@ -40,16 +39,14 @@ export const EXPERIENCE: Experience[] = [
     fullName: "Council of Commonwealth Student Governments",
     roles: [
       {
-        title: "Student Affairs Director",
+        title: "Director of Student Affairs",
         dates: "Sep 2026 – present",
       },
     ],
     about: [
-      "CCSG serves students at Penn State's Commonwealth Campuses.",
-      "I work with delegates to make sure students at every Penn " +
-        "State campus are accounted for.",
-      "In student affairs, I work to improve students' lives outside " +
-        "the classroom.",
+      "I coordinate student life, advocacy, and programming across " +
+        "Penn State's Commonwealth Campuses.",
+      "I'm also on the Constitutional Review Committee.",
     ],
     roof: "#e0574a",
   },
@@ -67,6 +64,22 @@ export const EXPERIENCE: Experience[] = [
         "active.",
     ],
     roof: "#4fae6b",
+  },
+  {
+    id: "math-ta",
+    name: "Math TA",
+    fullName: "Penn State Behrend",
+    roles: [
+      {
+        title: "Undergraduate Teaching Assistant",
+        dates: "Sep 2025 – May 2026",
+      },
+    ],
+    about: [
+      "I graded and helped students in MATH 140 and 141 (Calculus I " +
+        "and II) with the algebra, geometry, and trig underneath.",
+    ],
+    roof: "#e8a23a",
   },
   {
     id: "behrend-sga",

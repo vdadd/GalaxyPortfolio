@@ -25,6 +25,7 @@ export const ROLE_LOOKS = [
   "delegate",
   "athlete",
   "senator",
+  "tutor",
 ] as const;
 export type HobbyLook = (typeof HOBBY_LOOKS)[number];
 export type RoleLook = (typeof ROLE_LOOKS)[number];
@@ -86,18 +87,17 @@ export const NPCS: Npc[] = [
     about: "About Vivek",
     lines: [
       "Welcome to the galaxy! I'm Nova. This whole place belongs " +
-        "to Vivek Dadi, so let me tell you a little about Vivek.",
-      "Vivek is a third-year Computer Science student at Penn " +
-        "State University, with an intended minor in Math.",
-      "Graduation is coming up in May 2028.",
-      "Until then, Vivek is open to part-time roles for Fall 2027 " +
-        "and Spring 2028, then full-time roles after graduating.",
-      "The fields Vivek is most excited about: software " +
-        "engineering, product management, and AI/ML.",
-      "To see more, hop on the Launch Star and visit Projects, " +
-        "Experience, or Hobbies & Interests!",
-      "Want to get in touch? Use the keys below for Vivek's " +
-        "GitHub, LinkedIn, email, and résumé.",
+        "to Vivek Dadi.",
+      "Vivek is a junior studying Computer Science at Penn State, " +
+        "with an intended minor in Math.",
+      "Vivek is most interested in AI/ML, the ethical use of AI, and " +
+        "building software that makes a real, upfront difference for " +
+        "people.",
+      "Right now, Vivek is looking for part-time roles in Fall 2027 " +
+        "and Spring 2028, and full-time roles after graduating in May " +
+        "2028: software engineering, product management, or AI/ML.",
+      "Hop on the Launch Star to see Vivek's projects, experience, " +
+        "and hobbies, or use the keys below to get in touch!",
     ],
     links: [
       { url: "https://github.com/vdadd", label: "Open GitHub" },
@@ -105,7 +105,7 @@ export const NPCS: Npc[] = [
         url: "https://www.linkedin.com/in/vivek-dadi/",
         label: "Open LinkedIn",
       },
-      { url: "mailto:vivekdadi05@gmail.com", label: "Email Vivek" },
+      { url: "mailto:vkd5179@psu.edu", label: "Email Vivek" },
       // Served from public/, at the site's root.
       { url: "/Vivek_Dadi_Resume.pdf", label: "Open résumé" },
     ],
@@ -262,17 +262,14 @@ export const NPCS: Npc[] = [
     look: "hacker",
     about: "HackPSU",
     lines: [
-      "Welcome to HackPSU! We run Penn State's largest student-run " +
-        "hackathon.",
-      "Vivek has been our Communications Director since December " +
-        "2026, running our communications and messaging.",
-      "That means getting hackathon news out to Penn State students, " +
-        "school departments, and other universities.",
-      "Before that, from August to December 2026, Vivek was a " +
-        "Marketing Organizer, promoting the hackathon across social " +
-        "media.",
-      "Want to see what we're up to? Press 1 for our website, or 2 " +
-        "for our Instagram!",
+      "Welcome to HackPSU! We run Penn State's largest hackathon, " +
+        "twice a year.",
+      "As our Director of Communications, Vivek handles our " +
+        "messaging to students, school departments, hackers, and " +
+        "other universities.",
+      "Before that, Vivek was on our marketing team, making content " +
+        "and tracking analytics to grow our reach online.",
+      "Press 1 for our website, or 2 for our Instagram!",
     ],
     links: [
       { url: "https://hackpsu.org/", label: "Open hackpsu.org" },
@@ -288,16 +285,12 @@ export const NPCS: Npc[] = [
     look: "delegate",
     about: "CCSG",
     lines: [
-      "Welcome to CCSG, the Council of Commonwealth Student " +
-        "Governments!",
-      "We serve students at Penn State's Commonwealth Campuses.",
-      "Vivek has been our Student Affairs Director since September " +
-        "2026.",
-      "Working with our delegates, Vivek makes sure students at " +
-        "every Penn State campus are accounted for.",
-      "In student affairs, Vivek works to improve students' lives " +
-        "outside the classroom.",
-      "Press 1 to see what we're up to on Instagram!",
+      "Welcome to CCSG, the student government council for Penn " +
+        "State's Commonwealth Campuses!",
+      "As our Director of Student Affairs, Vivek coordinates student " +
+        "life, advocacy, and programming across the campuses.",
+      "Vivek also sits on our Constitutional Review Committee. Press " +
+        "1 to find us on Instagram!",
     ],
     links: [instagram("ccsg_psu")],
   },
@@ -310,16 +303,29 @@ export const NPCS: Npc[] = [
     look: "athlete",
     about: "Pickleball Club",
     lines: [
-      "Grab a paddle! Welcome to the Penn State Behrend Pickleball " +
-        "Club.",
-      "Vivek was our Vice President in fall 2025, then our President " +
-        "in spring 2026.",
-      "Vivek ran our intramural tournaments throughout the semester.",
-      "Vivek also worked with other clubs to get more students " +
-        "involved and active.",
-      "Press 1 to check out the club on Instagram!",
+      "Grab a paddle! Welcome to the Behrend Pickleball Club.",
+      "Vivek was our Vice President, then our President, and ran our " +
+        "intramural tournaments all semester.",
+      "Vivek also teamed up with other clubs to get more students " +
+        "out and active. Press 1 for our Instagram!",
     ],
     links: [instagram("pickleballatpsb")],
+  },
+  {
+    id: "euler",
+    planet: "experience",
+    hut: "math-ta",
+    at: AT_THE_DOOR,
+    name: "Euler",
+    look: "tutor",
+    about: "Teaching Assistant",
+    lines: [
+      "Hi! Vivek was an Undergraduate Teaching Assistant here, for " +
+        "Calculus I and II (MATH 140 and 141).",
+      "Vivek graded and helped students strengthen the algebra, " +
+        "geometry, and trig underneath calculus, so they're ready " +
+        "for the math classes that build on it.",
+    ],
   },
   {
     id: "sage",
@@ -330,14 +336,10 @@ export const NPCS: Npc[] = [
     look: "senator",
     about: "Behrend SGA",
     lines: [
-      "Welcome to the Penn State Behrend Student Government " +
-        "Association!",
-      "Vivek served as one of our Senators from September 2025 to " +
-        "May 2026.",
-      "As a Senator, Vivek advocated for students and served as a " +
-        "liaison between the student body and administrators.",
-      "Vivek was a voting member of the Senate, too.",
-      "Press 1 to visit Behrend SGA on Instagram!",
+      "Welcome to Behrend's Student Government Association!",
+      "As a Senator, Vivek advocated for students, connected them " +
+        "with administrators, and voted on Senate business.",
+      "Press 1 to see what we're up to on Instagram!",
     ],
     links: [instagram("behrend_sga")],
   },

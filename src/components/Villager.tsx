@@ -115,6 +115,14 @@ const OUTFITS: Record<Look, Outfit> = {
     pants: "#2e2e35",
     shoes: "#1c1c1c",
   }),
+  tutor: outfit({
+    skin: "#e8b48c",
+    hair: "#5a3a22",
+    shirt: "#2e6f9e", // a Penn State blue sweater
+    cuffs: "#f2f2f2",
+    pants: "#4a4f5c",
+    shoes: "#3a2414",
+  }),
 };
 
 type Colors = Record<Exclude<keyof Outfit, "sleeves">, string> & {
@@ -163,6 +171,7 @@ const WAVING: Record<Look, number> = {
   delegate: 0,
   athlete: 1,
   senator: 0,
+  tutor: 1,
 };
 
 type VillagerProps = { look: Look; mood: { current: Mood } };

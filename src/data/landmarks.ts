@@ -48,10 +48,11 @@ export const FOOTPRINT: Record<Landmark["kind"], number> = {
 // One spot per Experience hut. Add a spot when you add an entry.
 // The nearest to where you land comes first.
 const HUT_SPOTS: Vec3[] = [
-  [-0.52, 0.76, 0.39],
-  [0.01, 0.94, -0.34],
-  [-0.67, -0.25, 0.7],
-  [-0.99, 0.13, -0.08],
+  [-0.7, 0.26, 0.66],
+  [-0.49, 0.79, -0.38],
+  [-0.97, 0.2, -0.1],
+  [-0.35, 0.86, 0.37],
+  [-0.85, -0.53, 0.04],
 ];
 
 /** Every planet's landmarks, by planet id. */

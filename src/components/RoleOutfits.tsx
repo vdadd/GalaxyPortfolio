@@ -11,6 +11,8 @@ const WHITE = paint("#f4f4f4");
 const DARK = paint("#26262c");
 const HACK_BLUE = paint("#3f6fd1");
 const COURT_GREEN = paint("#4fae6b");
+const PENCIL = paint("#f2c230");
+const COVER = paint("#c8323c");
 // The tip of the guide's wand glows a little, like a Launch Star.
 const STAR_GLOW = new MeshStandardMaterial({
   color: "#f4c44e",
@@ -39,6 +41,7 @@ export function RoleHeadwear({ look }: { look: RoleLook }) {
         </group>
       );
     case "hacker":
+    case "tutor":
       return <Glasses />;
     case "athlete":
       return (
@@ -154,6 +157,18 @@ export function RoleLayer({ look }: { look: RoleLook }) {
       return <Suit lapel="#1a2847" tie="#c8323c" />;
     case "senator":
       return <Suit lapel="#5e1c2b" tie="#1e3a6b" bow pin />;
+    case "tutor":
+      // A pencil tucked in the shirt pocket.
+      return (
+        <>
+          <mesh material={WHITE} position={[-0.09, CHEST + 0.12, FRONT + 0.01]}>
+            <boxGeometry args={[0.08, 0.07, 0.012]} />
+          </mesh>
+          <mesh material={PENCIL} position={[-0.07, CHEST + 0.17, FRONT + 0.014]}>
+            <cylinderGeometry args={[0.01, 0.01, 0.1, 6]} />
+          </mesh>
+        </>
+      );
     case "athlete":
       // A polo shirt's collar and buttons.
       return (
@@ -290,6 +305,8 @@ export function RoleHeld({ look }: { look: RoleLook }) {
       return <Paddle />;
     case "senator":
       return <Gavel />;
+    case "tutor":
+      return <Textbook />;
   }
 }
 
@@ -406,6 +423,21 @@ function Gavel() {
           </mesh>
         ))}
       </group>
+    </group>
+  );
+}
+
+/** A thick textbook, held upright, its cover facing out. */
+function Textbook() {
+  return (
+    <group position-z={0.05}>
+      <mesh material={COVER} position-y={0.08}>
+        <boxGeometry args={[0.2, 0.26, 0.07]} />
+      </mesh>
+      {/* The pages, showing along the edge. */}
+      <mesh material={WHITE} position={[0.012, 0.08, 0]}>
+        <boxGeometry args={[0.19, 0.24, 0.072]} />
+      </mesh>
     </group>
   );
 }
