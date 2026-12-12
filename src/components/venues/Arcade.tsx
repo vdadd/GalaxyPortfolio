@@ -4,15 +4,30 @@ import {
   NearestFilter,
   SRGBColorSpace,
 } from "three";
+import type { Planet } from "../../data/planets";
+import {
+  ARCADE,
+  CABINETS,
+  CABINET_Z,
+  DESK,
+} from "../../data/venues";
+import type { Placement } from "../../utils/placement";
 import { textTexture } from "../../utils/textTexture";
-import { GOLD, IRON, WOOD, paint } from "./materials";
+import { GOLD, IRON, WOOD, paint } from "../landmarks/materials";
+import { Deck, Steps } from "./parts";
+import { useRoofPaints } from "./useRoofPaints";
 
 const CABINET = paint("#7b5bd6");
 const TRIM = paint("#3fd0c9");
 const INSIDE = paint("#3a2d63");
 const BALL = paint("#ff5d73");
 const BUTTONS = ["#ffd34d", "#ff8fb1", "#5cc8ff"];
-const RUG = paint("#3a2d63");
+const RUG = paint("#5a3f8f");
+const FLOOR = paint("#3a2f5c");
+const WALL = paint("#4a3a7a");
+const [HX, HZ] = ARCADE.half;
+
+type Props = { planet: Planet; spot: Placement };
 const SEAT = paint("#d64b3f");
 const BEANBAG = paint("#9b7be0");
 
@@ -56,46 +71,106 @@ function screenTexture() {
 }
 
 /**
- * Inside the game den: an arcade cabinet, a desk with a computer
- * and a gaming chair, a beanbag, and a poster. Standing on the
- * floor at y = 0, the open front toward +z.
+ * The arcade: a dark room with a neon sign, two cabinets with
+ * people playing, and a gaming desk where someone's building a
+ * world. Low side walls and a flat roof that fades while you're
+ * under it. The way in faces +z.
  */
-export function GameRoom() {
+export function Arcade({ planet, spot }: Props) {
+  const [roof, neon] = useRoofPaints(
+    planet,
+    spot,
+    ["#2a2240", "#ff5db1"],
+    (x, y, z) => Math.abs(x) < HX + 0.4 && Math.abs(z) < HZ + 0.4 && y < ARCADE.wall,
+  );
   const poster = useMemo(() => screenTexture(), []);
-  useEffect(() => () => poster.dispose(), [poster]);
+  const sign = useMemo(
+    () =>
+      textTexture(["ARCADE"], {
+        width: 256,
+        height: 80,
+        background: "#14123a",
+        ink: "#ff5db1",
+      }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      poster.dispose();
+      sign.dispose();
+    },
+    [poster, sign],
+  );
   return (
     <group>
-      <mesh material={RUG} position={[0.2, 0.01, 0.2]}>
-        <boxGeometry args={[2.6, 0.02, 1.8]} />
-      </mesh>
-      <group
-        position={[1.35, 0, -1.15]}
-        rotation-y={-0.35}
-        scale={0.78}
-      >
-        <Cabinet />
+      <Deck half={ARCADE.half} floor={ARCADE.floor} top={FLOOR} />
+      <Steps z={HZ} floor={ARCADE.floor} />
+      <group position-y={ARCADE.floor}>
+        <mesh material={RUG} position={[0, 0.01, 0.35]}>
+          <boxGeometry args={[3.2, 0.02, 1.6]} />
+        </mesh>
+        {/* The back wall, low side walls, and posts at the front. */}
+        <mesh material={WALL} position={[0, (ARCADE.wall + 0.3) / 2, 0.08 - HZ]}>
+          <boxGeometry args={[HX * 2, ARCADE.wall + 0.3, 0.16]} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <group key={side} position-x={side * (HX - 0.07)}>
+            <mesh material={WALL} position-y={0.575}>
+              <boxGeometry args={[0.14, 1.15, HZ * 2]} />
+            </mesh>
+            <mesh material={TRIM} position-y={1.19}>
+              <boxGeometry args={[0.2, 0.08, HZ * 2 + 0.04]} />
+            </mesh>
+            <mesh material={WALL} position={[0, ARCADE.wall / 2, HZ - 0.1]}>
+              <boxGeometry args={[0.22, ARCADE.wall, 0.22]} />
+            </mesh>
+          </group>
+        ))}
+        {/* The flat roof, a neon strip round its edge. */}
+        <mesh material={roof} position-y={ARCADE.wall + 0.08}>
+          <boxGeometry args={[HX * 2 + 0.2, 0.16, HZ * 2 + 0.2]} />
+        </mesh>
+        <mesh material={neon} position-y={ARCADE.wall - 0.03}>
+          <boxGeometry args={[HX * 2 + 0.24, 0.06, HZ * 2 + 0.24]} />
+        </mesh>
+
+        {/* A neon sign on the back wall, and the game's poster. */}
+        <mesh position={[-1, 2.15, 0.165 - HZ]}>
+          <planeGeometry args={[1.5, 0.47]} />
+          <meshStandardMaterial
+            map={sign}
+            emissive="#ffffff"
+            emissiveMap={sign}
+            emissiveIntensity={0.8}
+          />
+        </mesh>
+        <mesh material={WOOD} position={[0.32, 1.5, 0.175 - HZ]}>
+          <boxGeometry args={[0.6, 0.48, 0.03]} />
+        </mesh>
+        <mesh position={[0.32, 1.5, 0.195 - HZ]}>
+          <planeGeometry args={[0.52, 0.4]} />
+          <meshStandardMaterial map={poster} roughness={0.9} />
+        </mesh>
+
+        {CABINETS.map((x) => (
+          <group key={x} position={[x, 0, CABINET_Z]} scale={0.78}>
+            <Cabinet />
+          </group>
+        ))}
+        <group position={[DESK[0], 0, DESK[1]]}>
+          <Desk />
+        </group>
+        <group position={[DESK[0], 0, DESK[1] + 0.65]}>
+          <Chair />
+        </group>
+        <mesh
+          material={BEANBAG}
+          position={[-1.65, 0.28, 0.85]}
+          scale={[0.42, 0.3, 0.42]}
+        >
+          <icosahedronGeometry args={[1, 1]} />
+        </mesh>
       </group>
-      <group position={[-1.05, 0, -1.35]}>
-        <Desk />
-      </group>
-      <group position={[-1.05, 0, -0.7]}>
-        <Chair />
-      </group>
-      <mesh
-        material={BEANBAG}
-        position={[1.45, 0.28, 0.75]}
-        scale={[0.42, 0.3, 0.42]}
-      >
-        <icosahedronGeometry args={[1, 1]} />
-      </mesh>
-      {/* The arcade game's rocket, framed on the back wall. */}
-      <mesh material={WOOD} position={[0.2, 1.55, -1.625]}>
-        <boxGeometry args={[0.6, 0.48, 0.03]} />
-      </mesh>
-      <mesh position={[0.2, 1.55, -1.605]}>
-        <planeGeometry args={[0.52, 0.4]} />
-        <meshStandardMaterial map={poster} roughness={0.9} />
-      </mesh>
     </group>
   );
 }
@@ -123,10 +198,6 @@ function Cabinet() {
 
   return (
     <group>
-      {/* A low base that reaches below the ground on any slope. */}
-      <mesh material={INSIDE} position-y={-0.55}>
-        <boxGeometry args={[1.4, 1.4, 1.3]} />
-      </mesh>
       {/* The body, two side panels, and the lower front. */}
       <mesh material={INSIDE} position={[0, 1.2, -0.15]}>
         <boxGeometry args={[0.95, 2.1, 0.7]} />

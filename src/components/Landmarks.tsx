@@ -1,16 +1,7 @@
-import {
-  LANDMARKS,
-  landmarkSpot,
-  type Hobby,
-  type Landmark,
-} from "../data/landmarks";
+import { LANDMARKS, landmarkSpot, type Landmark } from "../data/landmarks";
 import type { Planet } from "../data/planets";
 import type { Placement } from "../utils/placement";
-import { GameRoom } from "./landmarks/Arcade";
-import { Den } from "./landmarks/Den";
-import { FootballRoom } from "./landmarks/Football";
 import { Hut } from "./landmarks/Hut";
-import { MusicRoom } from "./landmarks/Music";
 import { Signpost } from "./landmarks/Signpost";
 import { Workshop } from "./landmarks/Workshop";
 import { Venue } from "./venues/Venue";
@@ -63,18 +54,6 @@ function Model({ planet, landmark, spot }: ModelProps) {
       );
     case "workshop":
       return <Workshop />;
-    case "den":
-      return (
-        <Den
-          planet={planet}
-          spot={spot}
-          roof={landmark.roof}
-          sign={landmark.sign}
-          link={landmark.link}
-        >
-          <Inside hobby={landmark.hobby} />
-        </Den>
-      );
     case "venue":
       return (
         <Venue
@@ -88,14 +67,3 @@ function Model({ planet, landmark, spot }: ModelProps) {
   }
 }
 
-/** What's inside a den, for its hobby. */
-function Inside({ hobby }: { hobby: Hobby }) {
-  switch (hobby) {
-    case "music":
-      return <MusicRoom />;
-    case "football":
-      return <FootballRoom />;
-    case "games":
-      return <GameRoom />;
-  }
-}

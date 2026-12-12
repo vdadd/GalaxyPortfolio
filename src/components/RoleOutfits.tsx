@@ -13,6 +13,7 @@ const HACK_BLUE = paint("#3f6fd1");
 const COURT_GREEN = paint("#4fae6b");
 const PENCIL = paint("#f2c230");
 const COVER = paint("#c8323c");
+const CAP = paint("#f08a3c");
 // The tip of the guide's wand glows a little, like a Launch Star.
 const STAR_GLOW = new MeshStandardMaterial({
   color: "#f4c44e",
@@ -43,6 +44,32 @@ export function RoleHeadwear({ look }: { look: RoleLook }) {
     case "hacker":
     case "tutor":
       return <Glasses />;
+    case "rocker":
+      // Dark sunglasses.
+      return (
+        <group position={[0, -0.01, 0.325]}>
+          {[-1, 1].map((side) => (
+            <mesh key={side} material={DARK} position-x={side * 0.125}>
+              <boxGeometry args={[0.13, 0.08, 0.02]} />
+            </mesh>
+          ))}
+          <mesh material={DARK}>
+            <boxGeometry args={[0.1, 0.02, 0.02]} />
+          </mesh>
+        </group>
+      );
+    case "skater":
+      // A cap on backwards: the brim out over the neck.
+      return (
+        <group rotation-y={Math.PI}>
+          <mesh material={CAP} position-y={0.12} scale={[1, 0.75, 1]}>
+            <sphereGeometry
+              args={[0.36, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]}
+            />
+          </mesh>
+          <Brim material={CAP} y={0.11} />
+        </group>
+      );
     case "athlete":
       return (
         <>
@@ -158,7 +185,15 @@ export function RoleLayer({ look }: { look: RoleLook }) {
     case "senator":
       return <Suit lapel="#5e1c2b" tie="#1e3a6b" bow pin />;
     case "gymgoer":
+    case "skater":
       return null;
+    case "rocker":
+      // A white tee, showing where the jacket's open.
+      return (
+        <mesh material={WHITE} position={[0, CHEST + 0.02, FRONT + 0.006]}>
+          <boxGeometry args={[0.12, 0.32, 0.02]} />
+        </mesh>
+      );
     case "tutor":
       // A pencil tucked in the shirt pocket.
       return (
@@ -310,6 +345,8 @@ export function RoleHeld({ look }: { look: RoleLook }) {
     case "tutor":
       return <Textbook />;
     case "gymgoer":
+    case "rocker":
+    case "skater":
       return null;
   }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { MeshStandardMaterial, Vector3 } from "three";
+import { FrontSide, MeshStandardMaterial, Vector3, type Side } from "three";
 import type { Planet } from "../../data/planets";
 import { player, useTravel } from "../../store";
 import type { Placement } from "../../utils/placement";
@@ -14,15 +14,16 @@ const local = new Vector3(); // reused
 type Inside = (x: number, y: number, z: number) => boolean;
 
 /**
- * Paints for a roof that fades while you're under it, as in a den.
+ * Paints for a roof that fades while you're under it.
  * `inside` says whether a point (in the venue's own space) is
- * under it.
+ * under it. `side` is which side of each face shows.
  */
 export function useRoofPaints(
   planet: Planet,
   spot: Placement,
   colors: string[],
   inside: Inside,
+  side: Side = FrontSide,
 ) {
   const isHere = useTravel((s) => s.currentPlanetId === planet.id);
   const key = colors.join(",");
@@ -34,9 +35,10 @@ export function useRoofPaints(
             color,
             flatShading: true,
             roughness: 0.85,
+            side,
           }),
       ),
-    [key],
+    [key, side],
   );
   useEffect(() => () => paints.forEach((p) => p.dispose()), [paints]);
   const origin = useMemo(

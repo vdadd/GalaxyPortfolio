@@ -3,13 +3,9 @@ import { standFacingView, type Placement } from "../utils/placement";
 import type { Clearing } from "../utils/scatter";
 import { EXPERIENCE } from "./experience";
 import { LAUNCH_STAR_DIRECTION, type Planet } from "./planets";
-import { DEN } from "./solids";
 import { VENUES, isVenueId, type VenueId } from "./venues";
 
 type Vec3 = [number, number, number];
-
-/** What a den on the Hobbies planet is for. */
-export type Hobby = "music" | "football" | "games";
 
 // Each landmark stands at a direction from its planet's center. The
 // directions were picked (by a search) on fairly flat ground, spread
@@ -29,14 +25,6 @@ export type Landmark = { direction: Vec3 } & (
     }
   | { kind: "workshop" }
   | {
-      // An open hut you walk into, with someone inside.
-      kind: "den";
-      hobby: Hobby;
-      roof: string;
-      sign: string[]; // on the front, over the way in
-      link?: string; // clicking the sign opens this
-    }
-  | {
       // A place built for one thing, with people busy inside (see
       // venues.ts).
       kind: "venue";
@@ -51,7 +39,6 @@ const FOOTPRINT: Record<Exclude<Landmark["kind"], "venue">, number> = {
   signpost: 1.2,
   hut: 2.5,
   workshop: 4,
-  den: 3,
 };
 
 /** How far a landmark reaches from its middle, in units. */
@@ -104,14 +91,13 @@ export const LANDMARKS: Record<string, Landmark[]> = {
       sign: [entry.name, entry.roles[0].title, entry.roles[0].dates],
     };
   }),
-  // Dens: their open fronts face the Launch Star (see landmarkSpot).
+  // Venues: their way in faces the Launch Star (see landmarkSpot).
   interests: [
     {
-      kind: "den",
-      hobby: "music",
-      direction: [-0.56, 0.79, 0.24],
-      roof: "#8e6bd8",
-      sign: ["MUSIC ROOM"],
+      kind: "venue",
+      venue: "music",
+      direction: [-0.68, 0.69, -0.24],
+      sign: ["THE BANDSTAND"],
     },
     {
       kind: "venue",
@@ -121,18 +107,16 @@ export const LANDMARKS: Record<string, Landmark[]> = {
       link: "https://www.instagram.com/vdadfit/",
     },
     {
-      kind: "den",
-      hobby: "football",
-      direction: [-0.92, -0.39, -0.03],
-      roof: "#f2b632",
+      kind: "venue",
+      venue: "football",
+      direction: [-0.93, -0.36, -0.06],
       sign: ["GAME DAY"],
     },
     {
-      kind: "den",
-      hobby: "games",
+      kind: "venue",
+      venue: "games",
       direction: [-0.31, -0.43, 0.85],
-      roof: "#3fb8c9",
-      sign: ["GAME ROOM"],
+      sign: ["ARCADE"],
     },
   ],
 };
@@ -153,14 +137,13 @@ const spots = new Map<Landmark, Placement>();
 
 /**
  * Where a landmark stands on `planet`. Most face the spot where
- * the camera parks; a den's or venue's way in faces the Launch
- * Star, the way you walk up from. Worked out once, then kept.
+ * the camera parks; a venue's way in faces the Launch Star, the way you walk up from. Worked out once, then kept.
  */
 export function landmarkSpot(planet: Planet, landmark: Landmark) {
   let spot = spots.get(landmark);
   if (!spot) {
-    const walkIn = landmark.kind === "den" || landmark.kind === "venue";
-    const toward = walkIn ? LAUNCH_STAR_DIRECTION : undefined;
+    const toward =
+      landmark.kind === "venue" ? LAUNCH_STAR_DIRECTION : undefined;
     const { direction } = landmark;
     const footprint = footprintOf(landmark);
     spot = standFacingView(planet, direction, footprint, toward);
@@ -170,11 +153,11 @@ export function landmarkSpot(planet: Planet, landmark: Landmark) {
 }
 
 /**
- * Does a landmark's trail come up to its front? A den's or venue's
- * does, and so does a hut's when someone stands at its door.
+ * Does a landmark's trail come up to its front? A venue's does,
+ * and so does a hut's when someone stands at its door.
  */
 export function hasDoorway(landmark: Landmark) {
-  if (landmark.kind === "den" || landmark.kind === "venue") return true;
+  if (landmark.kind === "venue") return true;
   return landmark.kind === "hut" && landmark.id !== undefined;
 }
 
@@ -184,15 +167,14 @@ const HUT_STEP = 1.82;
 
 /** Where a landmark's way in meets the ground, along it (x, z). */
 function entranceOf(home: Landmark): [number, number] {
-  if (home.kind === "hut") return [0, HUT_STEP * (home.size ?? 1)];
   if (home.kind === "venue") return VENUES[home.venue].door;
-  return [0, DEN.depth / 2 + DEN.stepDepth * DEN.steps];
+  return [0, HUT_STEP * (home.kind === "hut" ? (home.size ?? 1) : 1)];
 }
 
 /**
- * The ground `out` units in front of a den's or venue's bottom
- * step or a hut's door step, as a direction from its planet's
- * center: where its path comes in.
+ * The ground `out` units in front of a venue's bottom step or a
+ * hut's door step, as a direction from its planet's center: where
+ * its path comes in.
  */
 export function doorOf(planet: Planet, home: Landmark, out: number) {
   const spot = landmarkSpot(planet, home);

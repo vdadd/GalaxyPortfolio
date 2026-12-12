@@ -4,6 +4,7 @@ import type { Group, MeshStandardMaterial } from "three";
 import { isHobbyLook, type Look } from "../data/npcs";
 import type { Activity } from "../data/venues";
 import { pose } from "./activity";
+import { Drumstick, ElectricGuitar } from "./BandGear";
 import { Barbell, Dumbbell } from "./GymGear";
 import { textTexture } from "../utils/textTexture";
 import { HobbyHeadwear, HobbyHeld, HobbyLayer } from "./HobbyOutfits";
@@ -135,6 +136,23 @@ const OUTFITS: Record<Look, Outfit> = {
     pants: "#2e3440", // gym shorts
     shoes: "#f4f4f4",
   }),
+  rocker: outfit({
+    skin: "#e8b48c",
+    hair: "#1a1a1a",
+    shirt: "#26262c", // a black jacket
+    cuffs: "#9a9aa4", // zips
+    pants: "#3a4a6a", // jeans
+    shoes: "#1c1c1c",
+  }),
+  skater: outfit({
+    skin: "#8d5a3b",
+    hair: "#2a1c14",
+    shirt: "#2fb5a0", // a teal tee
+    sleeves: "#2fb5a0",
+    cuffs: "#8d5a3b", // short sleeves
+    pants: "#c9b48a",
+    shoes: "#d64b3f",
+  }),
 };
 
 type Colors = Record<Exclude<keyof Outfit, "sleeves">, string> & {
@@ -185,6 +203,8 @@ const WAVING: Record<Look, number> = {
   senator: 0,
   tutor: 1,
   gymgoer: 1,
+  rocker: 1,
+  skater: 1,
 };
 
 type VillagerProps = {
@@ -265,6 +285,7 @@ export function Villager(props: VillagerProps) {
   const holds = (i: number) => {
     if (!activity) return i !== free ? <Held look={look} /> : null;
     if (activity === "curl") return <Dumbbell size={0.8} />;
+    if (activity === "drum") return <Drumstick />;
     if (activity === "rally" && i !== free) return <Held look={look} />;
     return null;
   };
@@ -298,6 +319,12 @@ export function Villager(props: VillagerProps) {
             <capsuleGeometry args={[BODY_RADIUS, 0.24, 4, 10]} />
           </mesh>
           <Layer look={look} />
+          {activity === "strum" && (
+            // Slung across the front, the neck up to the left.
+            <group position={[-0.04, 0.6, 0.24]} rotation-z={0.35}>
+              <ElectricGuitar />
+            </group>
+          )}
           {SIDES.map((side, i) => (
             <group
               key={side}

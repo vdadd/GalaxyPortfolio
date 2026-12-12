@@ -2,11 +2,12 @@ import type { Look } from "./npcs";
 import type { Shape } from "./solids";
 
 /**
- * Places you walk into, each built for what happens there: a
- * hackathon tent, a council pavilion, a gazebo by a pickleball
- * court, a classroom, a senate hall and an outdoor gym. Each is laid
- * out in its own space like a den: the ground at y = 0, the way in
- * facing +z, and people already busy inside.
+ * Places you walk into, each built for what happens there: on the
+ * Experience planet a hackathon tent, a council pavilion, a gazebo
+ * by a pickleball court, a classroom and a senate hall; on the
+ * Hobbies planet a bandstand, an outdoor gym, a football field and
+ * an arcade. Each is laid out in its own space: the ground at
+ * y = 0, the way in facing +z, and people already busy inside.
  */
 export const VENUE_IDS = [
   "hackpsu",
@@ -14,7 +15,10 @@ export const VENUE_IDS = [
   "pickleball",
   "math-ta",
   "behrend-sga",
+  "music",
   "gym",
+  "football",
+  "games",
 ] as const;
 export type VenueId = (typeof VENUE_IDS)[number];
 
@@ -31,7 +35,12 @@ export type Activity =
   | "curl" // a dumbbell in each hand
   | "pullup" // under a bar
   | "bench" // lying on a bench, pressing a bar
-  | "rally"; // on a court, hitting a ball back and forth
+  | "rally" // on a court, hitting a ball back and forth
+  | "strum" // playing an electric guitar
+  | "drum" // at a drum kit
+  | "toss" // playing catch with a football
+  | "cheer" // in the stands, cheering
+  | "arcade"; // at an arcade cabinet
 
 /**
  * Someone in the background. You can't talk to them, but they're
@@ -59,7 +68,7 @@ export type Venue = {
   crew: Crew[];
 };
 
-// Front steps, like a den's: each a little lower, so they reach the
+// Front steps: each a little lower, so they reach the
 // ground on a slope.
 export const STEPS = { count: 5, depth: 0.32, drop: 0.25 };
 // A person, seen as a solid. (Same as NPC_BODY in solids.ts.)
@@ -212,6 +221,78 @@ const yardCrew: Crew[] = [
   { look: "gymgoer", activity: "curl", at: [1.75, -1.15], turn: -0.3 },
 ];
 
+// ---------- The bandstand ----------
+// A stage under a band shell: half a dome, open to the front, its
+// middle at z = SHELL.z.
+export const STAGE = { half: [2.4, 2.25] as [number, number], floor: 0.3 };
+export const SHELL = { z: -0.1, radius: 2.1 };
+export const DRUMS = [0.35, -1.35] as const; // where the drummer sits
+export const MIC = [-0.35, 0.35] as const; // the mic stand
+const bandCrew: Crew[] = [
+  { look: "rocker", activity: "strum", at: [-1, -0.7], turn: 0.25 },
+  { look: "skater", activity: "drum", at: [DRUMS[0], DRUMS[1]], turn: 0 },
+];
+// The band shell's wall, as a ring of posts round its back half.
+const shellWall: Shape[] = Array.from({ length: 13 }, (_, i) => {
+  const a = Math.PI / 2 + (i / 12) * Math.PI;
+  const r = SHELL.radius - 0.1;
+  return {
+    at: [Math.sin(a) * r, SHELL.z + Math.cos(a) * r] as [number, number],
+    radius: 0.16,
+    top: 2,
+  };
+});
+
+// ---------- The football field ----------
+export const FIELD = { half: [2.5, 2.2] as [number, number], floor: 0.12 };
+// Two playing catch, up and down the field at x: one at each end,
+// `reach` either side of `z`.
+export const CATCH = { x: 1.25, z: -0.2, reach: 1.2 };
+// The stands: two rows of benches down the left, the back row
+// higher. Each is [x, how high], running along z.
+export const STANDS = { z: -0.25, length: 2.5, rows: [[-1.7, 0.35], [-2.2, 0.7]] as const };
+const fieldCrew: Crew[] = [
+  ...[-1, 1].map((end) => ({
+    look: (end < 0 ? "athlete" : "gymgoer") as Look,
+    activity: "toss" as const,
+    at: [CATCH.x, CATCH.z + end * CATCH.reach] as [number, number],
+    turn: end < 0 ? 0 : Math.PI, // facing each other
+    end: end as -1 | 1,
+  })),
+  // A fan on the back row, facing the field.
+  {
+    look: "fan",
+    activity: "cheer",
+    at: [STANDS.rows[1][0] - 0.05, -0.6],
+    turn: Math.PI / 2,
+    ground: FIELD.floor + STANDS.rows[1][1] - SEAT,
+  },
+];
+
+// ---------- The arcade ----------
+export const ARCADE = { half: [2.4, 2] as [number, number], floor: 0.15, wall: 2.6 };
+// The two cabinets along the back, and the gaming desk.
+export const CABINETS = [-1.55, -0.45];
+export const CABINET_Z = -1.45;
+export const DESK = [1.35, -1.5] as const;
+// A gaming chair's seat is higher than a stool's (see Arcade.tsx).
+export const CHAIR_SEAT = 0.49;
+const arcadeCrew: Crew[] = [
+  ...CABINETS.map((x, i) => ({
+    look: (i ? "skater" : "rocker") as Look,
+    activity: "arcade" as const,
+    at: [x, CABINET_Z + 0.75] as [number, number],
+    turn: Math.PI, // facing the screen
+  })),
+  {
+    look: "hacker",
+    activity: "type",
+    at: [DESK[0], DESK[1] + 0.65],
+    turn: Math.PI,
+    ground: ARCADE.floor + CHAIR_SEAT - SEAT,
+  },
+];
+
 export const VENUES: Record<VenueId, Venue> = {
   hackpsu: venue({
     floor: TENT.floor,
@@ -355,5 +436,73 @@ export const VENUES: Record<VenueId, Venue> = {
       { at: [2.15, 0.5], half: [0.22, 0.55], top: 0.7 }, // dumbbells
     ],
     crew: yardCrew,
+  }),
+  music: venue({
+    floor: STAGE.floor,
+    footprint: 3.4,
+    door: doorAt(0, STAGE.half[1]),
+    sign: [2.2, STAGE.half[1] + 0.8],
+    base: deck(STAGE.half, STAGE.floor),
+    props: [
+      ...shellWall,
+      { at: [DRUMS[0], DRUMS[1] + 0.5], half: [0.6, 0.3], top: 1.2 }, // drums
+      { at: [-1.6, -1.3], half: [0.3, 0.2], top: 0.7 }, // the amp
+      { at: [MIC[0], MIC[1]], radius: 0.1, top: 1.6 },
+      { at: [1.6, -1.1], radius: 0.3, top: 1.1 }, // guitar on a stand
+      // Speakers on the front corners.
+      ...[-1, 1].map((x) => ({
+        at: [x * 2, 1.8] as [number, number],
+        half: [0.3, 0.25] as [number, number],
+        top: 1,
+      })),
+    ],
+    crew: bandCrew,
+  }),
+  football: venue({
+    floor: FIELD.floor,
+    footprint: 3.4,
+    door: doorAt(0, FIELD.half[1]),
+    sign: [2.2, FIELD.half[1] + 0.8],
+    base: deck(FIELD.half, FIELD.floor),
+    props: [
+      { at: [0, -1.95], radius: 0.1, top: 1.5 }, // the goalpost
+      ...STANDS.rows.map(([x, top]) => ({
+        at: [x, STANDS.z] as [number, number],
+        half: [0.25, STANDS.length / 2] as [number, number],
+        top,
+      })),
+      // The scoreboard's legs.
+      ...[1.1, 2.1].map((x) => ({
+        at: [x, -1.95] as [number, number],
+        radius: 0.08,
+        top: 2.2,
+      })),
+    ],
+    crew: fieldCrew,
+  }),
+  games: venue({
+    floor: ARCADE.floor,
+    footprint: 3.4,
+    door: doorAt(0, ARCADE.half[1]),
+    sign: [2.2, ARCADE.half[1] + 0.8],
+    base: deck(ARCADE.half, ARCADE.floor),
+    props: [
+      { at: [0, 0.08 - ARCADE.half[1]], half: [ARCADE.half[0], 0.1], top: ARCADE.wall + 0.3 },
+      { at: [0.07 - ARCADE.half[0], 0], half: [0.08, ARCADE.half[1]], top: 1.15 },
+      { at: [ARCADE.half[0] - 0.07, 0], half: [0.08, ARCADE.half[1]], top: 1.15 },
+      ...[-1, 1].map((x) => ({
+        at: [x * (ARCADE.half[0] - 0.1), ARCADE.half[1] - 0.1] as [number, number],
+        radius: 0.12,
+        top: ARCADE.wall,
+      })),
+      ...CABINETS.map((x) => ({
+        at: [x, CABINET_Z] as [number, number],
+        half: [0.4, 0.4] as [number, number],
+        top: 1.8,
+      })),
+      { at: [DESK[0], DESK[1]], half: [0.65, 0.28], top: 1.35 },
+      { at: [-1.65, 0.85], radius: 0.42, top: 0.6 }, // a beanbag
+    ],
+    crew: arcadeCrew,
   }),
 };

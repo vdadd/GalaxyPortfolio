@@ -2,6 +2,7 @@ import { Vector3, type Group } from "three";
 import {
   BAR_REACH,
   BASELINE,
+  CATCH,
   COURT,
   PULLUP_BAR,
   type Activity,
@@ -35,6 +36,15 @@ const SIT = -Math.PI / 2;
 
 /** One full back-and-forth on the court, in seconds. */
 export const RALLY = 2.2;
+/**
+ * One full back-and-forth of a game of catch, in seconds: each
+ * throw is in the air for FLIGHT, then held until the next.
+ */
+export const TOSS = 2.6;
+const FLIGHT = 0.85;
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const smooth = (k: number) => k * k * (3 - 2 * k);
 
 /**
  * Pose someone doing `activity` at time `t` (seconds). `offset`
@@ -179,7 +189,125 @@ export function pose(
       head.rotation.x = -0.1;
       break;
     }
+
+    case "strum":
+      // Bobbing to the beat: the right hand strums across the
+      // strings, the left reaches up the neck.
+      root.position.y = Math.abs(Math.sin(s * 4.2)) * 0.02;
+      head.rotation.x = 0.12 + Math.sin(s * 8.4) * 0.08;
+      arms[0].rotation.x = -0.55 + Math.sin(s * 14) * 0.18;
+      arms[0].rotation.z = 0.55;
+      arms[1].rotation.x = -1 + Math.sin(s * 0.9) * 0.08;
+      arms[1].rotation.z = 0.7;
+      break;
+
+    case "drum": {
+      legs.forEach((leg) => (leg.rotation.x = SIT));
+      // Sticks coming down in turn, and now and then both at once,
+      // a crash on the cymbals.
+      const crash = Math.sin(s * 0.7) > 0.85;
+      arms.forEach((arm, i) => {
+        const beat = crash ? s * 4.5 : s * 9 + i * Math.PI;
+        const up = Math.max(0, Math.sin(beat));
+        arm.rotation.x = -0.8 - 0.55 * up;
+        arm.rotation.z = SIDES[i] * (crash ? 0.45 : 0.15);
+      });
+      head.rotation.x = Math.sin(s * 9) * 0.06;
+      break;
+    }
+
+    case "toss":
+      toss(t, parts, end);
+      break;
+
+    case "cheer": {
+      legs.forEach((leg) => (leg.rotation.x = SIT));
+      // Hands in the lap, until a big play: then both arms up,
+      // pumping, bouncing in the seat.
+      const big = Math.sin(s * 0.8) > 0.3;
+      arms.forEach((arm, i) => {
+        arm.rotation.x = big ? -2.8 + Math.sin(s * 8 + i) * 0.2 : -0.6;
+        arm.rotation.z = SIDES[i] * (big ? 0.4 : 0.15);
+      });
+      root.position.y = big ? Math.abs(Math.sin(s * 8)) * 0.04 : 0;
+      head.rotation.x = big ? -0.2 : 0;
+      break;
+    }
+
+    case "arcade": {
+      // Hands on the controls: the right on the joystick, the left
+      // mashing buttons, swaying with the game.
+      arms.forEach((arm, i) => {
+        arm.rotation.x = -1.4;
+        arm.rotation.z = -SIDES[i] * 0.25;
+      });
+      arms[0].rotation.y = Math.sin(s * 7) * 0.15;
+      arms[1].rotation.x = -1.4 + Math.abs(Math.sin(s * 18)) * 0.07;
+      root.rotation.z = Math.sin(s * 1.3) * 0.05;
+      // Now and then, a little hop: a high score!
+      if (Math.sin(s * 0.4) > 0.94) {
+        root.position.y = Math.abs(Math.sin(s * 10)) * 0.08;
+        arms.forEach((arm) => (arm.rotation.x = -2.6));
+      }
+      break;
+    }
   }
+}
+
+/**
+ * Playing catch: the throw at the end of the field `end`, the
+ * catch as it comes back, then a wind-up for the next throw.
+ */
+function toss(t: number, parts: Parts, end: number) {
+  const { root, arms } = parts;
+  // When this one throws, and how long after that it comes back.
+  const throwAt = end < 0 ? 0 : TOSS / 2;
+  const since = mod(t - throwAt, TOSS);
+  const back = TOSS / 2 + FLIGHT;
+  let right = -0.25;
+  let left = -0.25;
+  if (since < 0.35) {
+    // The throw: the arm comes over the top and follows through.
+    const k = since / 0.35;
+    right = mix(-3.3, -0.5, k);
+    left = mix(-1.5, -0.3, k);
+    root.rotation.x = 0.12 * (1 - k);
+  } else if (since > back - 0.35 && since < back) {
+    // Hands up to catch it.
+    right = left = mix(-0.25, -1.45, smooth((since - back + 0.35) / 0.35));
+  } else if (since >= back) {
+    // Holding it, then winding up behind the head.
+    const k = (since - back) / (TOSS - back);
+    left = k < 0.4 ? -1.2 : -1.5;
+    right = k < 0.4 ? -1.2 : mix(-1.2, -3.3, smooth((k - 0.4) / 0.6));
+  }
+  arms[0].rotation.x = right;
+  arms[1].rotation.x = left;
+  arms.forEach((arm, i) => (arm.rotation.z = SIDES[i] * 0.15));
+}
+
+/** `a` wrapped into 0 up to `n`. */
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+/**
+ * Where the football is at time `t`, in the field's space (its
+ * floor at y = 0): in the air from one player to the other, or in
+ * the hands of the one about to throw it back.
+ */
+export function footballAt(t: number, into: Vector3) {
+  const u = mod(t, TOSS);
+  // The far end (-1) throws first, then the near end.
+  const from = u < TOSS / 2 ? -1 : 1;
+  const k = mod(u, TOSS / 2) / FLIGHT;
+  const z = (e: number) => CATCH.z + e * CATCH.reach;
+  if (k >= 1) {
+    // Caught: held at the chest, out in front.
+    return into.set(CATCH.x, 1.05, z(-from) + from * 0.3);
+  }
+  const z0 = z(from) - from * 0.25;
+  const z1 = z(-from) + from * 0.3;
+  const y = mix(1.55, 1.05, k) + 1.2 * 4 * k * (1 - k);
+  return into.set(CATCH.x, y, mix(z0, z1, k));
 }
 
 /** How far the arms reach (1 is all the way) at time `s`. */

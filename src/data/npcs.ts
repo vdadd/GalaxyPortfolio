@@ -4,11 +4,10 @@ import {
   LANDMARKS,
   doorOf,
   landmarkSpot,
-  type Hobby,
   type Landmark,
 } from "./landmarks";
 import { PLANETS } from "./planets";
-import { DEN, NPC_BODY } from "./solids";
+import { NPC_BODY } from "./solids";
 import { VENUES, type VenueId } from "./venues";
 
 type Vec3 = [number, number, number];
@@ -27,7 +26,10 @@ export const ROLE_LOOKS = [
   "athlete",
   "senator",
   "tutor",
-  "gymgoer", // in the background, at the outdoor gym
+  // In the background on the Hobbies planet.
+  "gymgoer",
+  "rocker",
+  "skater",
 ] as const;
 export type HobbyLook = (typeof HOBBY_LOOKS)[number];
 export type RoleLook = (typeof ROLE_LOOKS)[number];
@@ -47,8 +49,8 @@ export const LINK_KEYS = ["1", "2", "3", "4"];
 /**
  * Someone you can walk up to and talk to, a box of text at a time.
  * Each stands on a planet: out in the open, at a direction from
- * its center like a landmark; inside a den or venue, at `at` (x, z) on its
- * floor; or outside a hut, at `at` (x, z) from its middle (its door
+ * its center like a landmark; inside a venue, at `at` (x, z) on
+ * its floor; or outside a hut, at `at` (x, z) from its middle (its door
  * faces +z).
  */
 export type Npc = {
@@ -63,7 +65,6 @@ export type Npc = {
   links?: Link[];
 } & (
   | { direction: Vec3 }
-  | { den: Hobby; at: [number, number] }
   | { venue: VenueId; at: [number, number] }
   | { hut: string; at: [number, number] }
 );
@@ -166,18 +167,18 @@ export const NPCS: Npc[] = [
       },
     ],
   },
-  // On the Hobbies planet, one in each den (and the outdoor gym),
-  // telling you what Vivek likes to do.
+  // On the Hobbies planet, one in each venue, telling you what
+  // Vivek likes to do.
   {
     id: "riff",
     planet: "interests",
-    den: "music",
-    at: [-1.15, -0.6],
+    venue: "music",
+    at: [1.35, 0.5],
     name: "Riff",
     look: "musician",
     about: "Music",
     lines: [
-      "Welcome to the music room! Vivek has been playing instruments " +
+      "Welcome to the bandstand! Vivek has been playing instruments " +
         "for almost ten years.",
       "The last three of those have been on acoustic guitar. Next on " +
         "Vivek's wish list: a Fender. It'd look great on that stand!",
@@ -219,13 +220,13 @@ export const NPCS: Npc[] = [
   {
     id: "blitz",
     planet: "interests",
-    den: "football",
-    at: [-1.15, -0.6],
+    venue: "football",
+    at: [-1, 1.3],
     name: "Blitz",
     look: "fan",
     about: "Football",
     lines: [
-      "Just in time for kickoff! Grab a seat.",
+      "Just in time for kickoff! Grab a seat in the stands.",
       "Sundays are for the Steelers, Vivek's hometown team. Black " +
         "and gold, all the way!",
       "And Saturdays are for college football, which means Penn " +
@@ -236,14 +237,14 @@ export const NPCS: Npc[] = [
   {
     id: "pixel",
     planet: "interests",
-    den: "games",
-    at: [0.05, -0.75],
+    venue: "games",
+    at: [0.3, 0.6],
     name: "Pixel",
     look: "gamer",
     about: "Video games",
     lines: [
-      "Pull up a chair! Vivek's taste in games is all over the map, " +
-        "and I love it.",
+      "Welcome to the arcade! Vivek's taste in games is all over the " +
+        "map, and I love it.",
       "Vivek grew up on story games: Super Mario Galaxy, Pokémon on " +
         "the 3DS, and Wizard101.",
       "That's where the love of old low-poly games comes from. Now " +
@@ -354,9 +355,8 @@ const spots = new Map<string, Placement>();
 
 /**
  * Where `npc` stands, from their planet's center. Out in the open,
- * they face the side the camera sees; in a den or venue, out of
- * its front;
- * by a hut, out from its door. Worked out once, then kept.
+ * they face the side the camera sees; in a venue, out of its
+ * front; by a hut, out from its door. Worked out once, then kept.
  */
 export function spotOf(npc: Npc) {
   let spot = spots.get(npc.id);
@@ -383,7 +383,7 @@ export function spotOf(npc: Npc) {
         NPC_BODY.radius,
         [ahead.x, ahead.y, ahead.z],
       );
-    } else if ("venue" in npc) {
+    } else {
       const { venue } = npc;
       const home = homeOf(npc.planet, venue, (landmark) =>
         landmark.kind === "venue" && landmark.venue === venue,
@@ -392,19 +392,6 @@ export function spotOf(npc: Npc) {
       const [x, z] = npc.at;
       spot = {
         position: new Vector3(x, VENUES[venue].floor, z)
-          .applyQuaternion(quaternion)
-          .add(position),
-        quaternion: quaternion.clone(),
-      };
-    } else {
-      const { den } = npc;
-      const home = homeOf(npc.planet, `${den} den`, (landmark) =>
-        landmark.kind === "den" && landmark.hobby === den,
-      );
-      const { position, quaternion } = landmarkSpot(planet, home);
-      const [x, z] = npc.at;
-      spot = {
-        position: new Vector3(x, DEN.floor, z)
           .applyQuaternion(quaternion)
           .add(position),
         quaternion: quaternion.clone(),

@@ -1,7 +1,10 @@
 import type { Planet } from "../../data/planets";
 import { VENUES, type VenueId } from "../../data/venues";
 import type { Placement } from "../../utils/placement";
+import { Arcade } from "./Arcade";
+import { Bandstand } from "./Bandstand";
 import { Classroom } from "./Classroom";
+import { FootballField } from "./FootballField";
 import { HackTent } from "./HackTent";
 import { OutdoorGym } from "./OutdoorGym";
 import { Pavilion } from "./Pavilion";
@@ -40,7 +43,13 @@ function Building({ planet, spot, venue }: Omit<Props, "sign" | "link">) {
       return <Classroom planet={planet} spot={spot} />;
     case "behrend-sga":
       return <SenateHall planet={planet} spot={spot} />;
+    case "music":
+      return <Bandstand planet={planet} spot={spot} />;
     case "gym":
       return <OutdoorGym />;
+    case "football":
+      return <FootballField />;
+    case "games":
+      return <Arcade planet={planet} spot={spot} />;
   }
 }
