@@ -182,13 +182,18 @@ export const NPCS: Npc[] = [
         "for almost ten years.",
       "The last three of those have been on acoustic guitar. Next on " +
         "Vivek's wish list: a Fender. It'd look great on that stand!",
-      "And Vivek loves listening to music. It's a well-rounded " +
-        "taste, but lately it's been a lot of indie rock, " +
-        "alternative, R&B and trap soul.",
-      "Vivek's favorite artist of all time? Mac DeMarco. No contest.",
-      "And these days the records in here are The Neighbourhood, " +
-        "Arctic Monkeys, PARTYNEXTDOOR, Chase Atlantic, Bryson " +
-        "Tiller and Brent Faiyaz.",
+      "Vivek loves listening to music too, and it mostly falls on " +
+        "two sides: indie rock and alternative, and R&B and trap soul.",
+      "They're closer than they sound. Both lean moody and laid-back, " +
+        "and a lot of Vivek's favorites live right where alternative " +
+        "and dark R&B blur together.",
+      "Press 1 to hear what Vivek's listening to on Spotify!",
+    ],
+    links: [
+      {
+        url: "https://open.spotify.com/user/rv50hekvcnrp3rsnm0l4rfvme",
+        label: "Open Spotify",
+      },
     ],
   },
   {
