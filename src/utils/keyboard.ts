@@ -11,7 +11,6 @@ const BINDINGS = {
   run: ["ShiftLeft", "ShiftRight"],
   jump: ["Space"],
   talk: ["KeyE"],
-  open: ["KeyF"],
   view: ["KeyC"],
 };
 

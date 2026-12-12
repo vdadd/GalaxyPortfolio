@@ -35,8 +35,8 @@ type PersonProps = { npc: Npc; planet: Planet };
 
 /**
  * One person, standing on the planet. Walk up and their prompt
- * shows: E to talk (Dialogue.tsx shows what they say), and F (or
- * G) to open their links (the code of a project, say), if any.
+ * shows: E to talk (Dialogue.tsx shows what they say), and the
+ * number keys to open their links (a project's code, say), if any.
  */
 function Person({ npc, planet }: PersonProps) {
   const isHere = useTravel((s) => s.currentPlanetId === planet.id);
@@ -104,7 +104,8 @@ function Person({ npc, planet }: PersonProps) {
     mood.current.talking = talkingTo === npc.id;
   });
 
-  // F or G opens a link while their prompt is up or you're talking.
+  // A number key opens a link while their prompt is up or you're
+  // talking.
   // It's handled right in the key press, not in the next frame:
   // browsers only let a page open a tab straight from something
   // you did.
@@ -113,7 +114,9 @@ function Person({ npc, planet }: PersonProps) {
     if (!links.length || !(prompting || talking)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      const link = links[LINK_KEYS.indexOf(e.code.replace("Key", ""))];
+      // The keys along the top or on the number pad both work.
+      const key = e.code.replace(/^(Digit|Numpad)/, "");
+      const link = links[LINK_KEYS.indexOf(key)];
       if (!link) return;
       // An email link opens the mail app, not an empty tab.
       if (link.url.startsWith("mailto:")) window.location.href = link.url;

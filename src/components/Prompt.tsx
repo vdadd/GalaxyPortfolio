@@ -5,7 +5,7 @@ import { useThree } from "@react-three/fiber";
 export type PromptAction = { key: string; label: string };
 
 type PromptProps = {
-  actions: PromptAction[]; // one row each, like E Talk, F Open
+  actions: PromptAction[]; // one row each, like E Talk, 1 Open
   shown: boolean; // fades in when this turns true, out when false
   position?: [number, number, number]; // where it floats
 };

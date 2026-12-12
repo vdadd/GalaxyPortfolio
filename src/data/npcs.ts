@@ -37,9 +37,9 @@ export function isHobbyLook(look: Look): look is HobbyLook {
 
 /** A page to open, and what the prompt calls it. */
 export type Link = { url: string; label: string };
-// The keys that open someone's links, first link first. They sit
-// side by side on the keyboard.
-export const LINK_KEYS = ["F", "G", "H", "J"];
+// The keys that open someone's links: the number keys, first link
+// first.
+export const LINK_KEYS = ["1", "2", "3", "4"];
 
 /**
  * Someone you can walk up to and talk to, a box of text at a time.
@@ -55,7 +55,7 @@ export type Npc = {
   look: Look;
   about: string; // what they tell you about, under their name
   lines: string[];
-  // Pages to open, if any: F opens the first, G the second, and
+  // Pages to open, if any: 1 opens the first, 2 the second, and
   // so on (see LINK_KEYS).
   links?: Link[];
 } & (
@@ -157,7 +157,7 @@ export const NPCS: Npc[] = [
         "camera ducks around them to keep you in view.",
       "The Launch Stars fly you between planets along smooth " +
         "curves that steer around everything in the way.",
-      "Want to see how it's all put together? Press F to open the " +
+      "Want to see how it's all put together? Press 1 to open the " +
         "code on GitHub!",
     ],
     links: [
@@ -208,7 +208,7 @@ export const NPCS: Npc[] = [
       "Between sets, there's posting to do. @vdadfit is Vivek's " +
         "fitness page, full of relatable, funny gym content.",
       "Soon the page is branching out into funny content in general, " +
-        "too. Press F to check it out!",
+        "too. Press 1 to check it out!",
     ],
     links: [instagram("vdadfit")],
   },
@@ -271,7 +271,7 @@ export const NPCS: Npc[] = [
       "Before that, from August to December 2026, Vivek was a " +
         "Marketing Organizer, promoting the hackathon across social " +
         "media.",
-      "Want to see what we're up to? Press F for our website, or G " +
+      "Want to see what we're up to? Press 1 for our website, or 2 " +
         "for our Instagram!",
     ],
     links: [
@@ -297,7 +297,7 @@ export const NPCS: Npc[] = [
         "every Penn State campus are accounted for.",
       "In student affairs, Vivek works to improve students' lives " +
         "outside the classroom.",
-      "Press F to see what we're up to on Instagram!",
+      "Press 1 to see what we're up to on Instagram!",
     ],
     links: [instagram("ccsg_psu")],
   },
@@ -317,7 +317,7 @@ export const NPCS: Npc[] = [
       "Vivek ran our intramural tournaments throughout the semester.",
       "Vivek also worked with other clubs to get more students " +
         "involved and active.",
-      "Press F to check out the club on Instagram!",
+      "Press 1 to check out the club on Instagram!",
     ],
     links: [instagram("pickleballatpsb")],
   },
@@ -337,7 +337,7 @@ export const NPCS: Npc[] = [
       "As a Senator, Vivek advocated for students and served as a " +
         "liaison between the student body and administrators.",
       "Vivek was a voting member of the Senate, too.",
-      "Press F to visit Behrend SGA on Instagram!",
+      "Press 1 to visit Behrend SGA on Instagram!",
     ],
     links: [instagram("behrend_sga")],
   },
