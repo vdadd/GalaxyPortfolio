@@ -1,5 +1,11 @@
 import { Quaternion, Vector3 } from "three";
-import { LAUNCH_STAR_DIRECTION, type Planet } from "../data/planets";
+import {
+  LANDING_FROM_STAR,
+  PLANETS,
+  starsOn,
+  type Planet,
+} from "../data/planets";
+import { TOWNS } from "../data/town";
 import { viewPoint } from "./flight";
 import { groundRadius, seedFrom } from "./terrain";
 
@@ -9,21 +15,77 @@ const Y_AXIS = new Vector3(0, 1, 0);
 
 export type Placement = { position: Vector3; quaternion: Quaternion };
 
+// In a town you land this far down the road from the star, so the
+// star isn't in the way of the camera behind you.
+const LANDING_IN_TOWN = 8;
+
 /**
  * The direction from the center of `planet` to its ground `along`
- * units from its Launch Star, toward the side the camera sees.
+ * units from the Launch Star at `star`, toward `toward` (a
+ * direction from the center), or toward the side the camera sees.
  */
-export function fromStar(planet: Planet, along: number): Vec3 {
-  const star = new Vector3(...LAUNCH_STAR_DIRECTION).normalize();
+export function fromStar(
+  planet: Planet,
+  star: Vec3,
+  along: number,
+  toward?: Vec3,
+): Vec3 {
+  const from = new Vector3(...star).normalize();
   const center = new Vector3(...planet.position);
-  const view = viewPoint(planet).sub(center).normalize();
-  // Swing the direction of the star toward the camera. On a
-  // sphere, walking a distance d turns you by d / radius radians.
-  const axis = new Vector3().crossVectors(star, view).normalize();
+  const to = toward
+    ? new Vector3(...toward).normalize()
+    : viewPoint(planet).sub(center).normalize();
+  // Swing the direction of the star toward it. On a sphere,
+  // walking a distance d turns you by d / radius radians.
+  const axis = new Vector3().crossVectors(from, to).normalize();
   const angle = along / planet.radius;
   const swing = new Quaternion().setFromAxisAngle(axis, angle);
-  const [x, y, z] = star.applyQuaternion(swing).toArray();
+  const [x, y, z] = from.applyQuaternion(swing).toArray();
   return [x, y, z];
+}
+
+/**
+ * Where you land on `planet` coming from planet `from` (null at the
+ * very start), and the spot you face. Beside the star that goes
+ * back where you came from, facing it, with the camera's side of
+ * the planet behind you. In a town, down the road from it, facing
+ * into town. And at the very start, where the town says.
+ */
+export function landingOn(planet: Planet, from: string | null) {
+  const town = TOWNS[planet.id];
+  if (!from && town?.arrive) return town.arrive;
+  const stars = starsOn(planet.id);
+  const star = stars.find((s) => s.to === from) ?? stars[0];
+  if (town) {
+    const at = fromStar(
+      planet,
+      star.direction,
+      LANDING_IN_TOWN,
+      town.plaza,
+    );
+    return { at, face: town.plaza };
+  }
+  const at = fromStar(planet, star.direction, LANDING_FROM_STAR);
+  return { at, face: star.direction };
+}
+
+/**
+ * Every spot you might land on `planet`, each with the ground
+ * `past` units on behind it (away from the way you face), where
+ * the camera starts out.
+ */
+export function landingsOn(planet: Planet, past: number) {
+  const froms = [null, ...PLANETS.map((p) => p.id)];
+  const seen = new Set<string>();
+  return froms.flatMap((from) => {
+    const { at, face } = landingOn(planet, from);
+    const key = at.join();
+    if (seen.has(key) || from === planet.id) return [];
+    seen.add(key);
+    const away = new Vector3(...at).angleTo(new Vector3(...face));
+    const behind = fromStar(planet, face, away * planet.radius + past, at);
+    return [{ at, behind }];
+  });
 }
 
 /**

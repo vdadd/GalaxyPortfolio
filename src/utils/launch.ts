@@ -5,14 +5,12 @@ import {
   Vector3,
   type Object3D,
 } from "three";
-import {
-  LAUNCH_STAR_DIRECTION,
-  STAR_FLOAT,
-  type Planet,
-} from "../data/planets";
+import { STAR_FLOAT, type Planet } from "../data/planets";
 import { LAUNCH_PAD } from "../data/solids";
 import { pushClear } from "./flight";
 import { standFacingView } from "./placement";
+
+type Vec3 = [number, number, number];
 
 // How fast you fly, on average, in units a second. Short hops
 // still take FLY_MIN seconds, and long trips at most FLY_MAX.
@@ -136,14 +134,13 @@ export function windUp(time: number) {
   return Math.min(Math.max((time - RISE) / WIND_UP, 0), 1);
 }
 
-/** The middle of `planet`'s Launch Star, and its up, world space. */
-function starOf(planet: Planet) {
-  const spot = standFacingView(
-    planet,
-    LAUNCH_STAR_DIRECTION,
-    LAUNCH_PAD.radius,
-  );
-  const up = new Vector3(...LAUNCH_STAR_DIRECTION).normalize();
+/**
+ * The middle of the Launch Star at `direction` on `planet`, and its
+ * up, world space.
+ */
+function starOf(planet: Planet, direction: Vec3) {
+  const spot = standFacingView(planet, direction, LAUNCH_PAD.radius);
+  const up = new Vector3(...direction).normalize();
   const center = new Vector3(...planet.position)
     .add(spot.position)
     .addScaledVector(up, LAUNCH_PAD.top + STAR_FLOAT);
@@ -204,11 +201,11 @@ function smoothed(path: CatmullRomCurve3) {
 /**
  * Plan a flight to planet `to`, landing with your feet at `landAt`
  * (from its center), facing `landFacing`. You start where `model`
- * is: next to the Launch Star of planet `leaving`, or, with no
- * planet to leave, high in the sky (the intro).
+ * is: next to the Launch Star at `leaving.star` on `leaving.planet`,
+ * or, with nowhere to leave, high in the sky (the intro).
  */
 export function planTrip(
-  leaving: Planet | null,
+  leaving: { planet: Planet; star: Vec3 } | null,
   model: Object3D,
   to: Planet,
   landAt: Vector3,
@@ -226,7 +223,7 @@ export function planTrip(
   let route: CatmullRomCurve3;
   let startUp: Vector3;
   if (leaving) {
-    const star = starOf(leaving);
+    const star = starOf(leaving.planet, leaving.star);
     // Along the ground under the star, toward where you're going.
     const toward = end.clone().sub(star.center);
     toward.addScaledVector(star.up, -toward.dot(star.up)).normalize();

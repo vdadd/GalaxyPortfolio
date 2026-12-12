@@ -13,16 +13,16 @@ export type PondSpot = { direction: Vec3; size: number };
 // and paths bend round it.
 export const PONDS: Record<string, PondSpot[]> = {
   welcome: [
-    { direction: [0.36, -0.48, 0.8], size: 3.8 },
-    { direction: [0.03, 0.99, -0.13], size: 3.8 },
+    { direction: [0.37, -0.48, 0.8], size: 5 },
+    { direction: [-0.85, -0.18, -0.5], size: 4.5 },
   ],
   projects: [
-    { direction: [-0.25, -0.34, 0.91], size: 3.8 },
-    { direction: [-0.98, 0.15, 0.15], size: 3.8 },
+    { direction: [-0.25, -0.34, 0.91], size: 4.8 },
+    { direction: [-0.98, 0.15, 0.15], size: 4.8 },
   ],
   experience: [
-    { direction: [0.27, -0.53, 0.81], size: 3 },
-    { direction: [0.96, 0.28, 0.06], size: 3 },
+    { direction: [0.27, -0.53, 0.81], size: 3.8 },
+    { direction: [0.96, 0.28, 0.06], size: 3.8 },
   ],
-  interests: [{ direction: [0.55, -0.76, 0.33], size: 3 }],
+  interests: [{ direction: [0.55, -0.76, 0.33], size: 4 }],
 };

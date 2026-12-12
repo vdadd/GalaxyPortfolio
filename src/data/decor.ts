@@ -1,16 +1,17 @@
 import { Vector3 } from "three";
-import { fromStar } from "../utils/placement";
+import { landingsOn } from "../utils/placement";
 import { scatterDecor, type DecorItem } from "../utils/scatter";
 import { aroundPond, pondsFor, seedFrom } from "../utils/terrain";
 import { clearingsFor } from "./landmarks";
 import { NPCS, spotOf } from "./npcs";
 import { pathsFor } from "./paths";
-import { LANDING_FROM_STAR, type Planet } from "./planets";
+import type { Planet } from "./planets";
 import { DECOR_SOLIDS } from "./solids";
+import { TOWNS } from "./town";
 
 // The camera follows you from behind where you land. No tree, bush
-// or rock stands within ROOM units of the spot ROOM_PAST units on
-// past the landing spot, so none gets between you and the camera
+// or rock stands within ROOM units of the spot ROOM_PAST units
+// behind any landing spot, so none gets between you and the camera
 // when you arrive. (Flowers and grass can stay.)
 const ROOM = 5;
 const ROOM_PAST = 3.5;
@@ -35,11 +36,13 @@ export function decorFor(planet: Planet) {
     const all = scatterDecor(planet.radius, seed, keepClear);
     // Taken out after the layout is made, not kept out while it's
     // made, so the rest of the planet keeps the very same layout.
-    const along = LANDING_FROM_STAR + ROOM_PAST;
     // (People inside a venue are kept clear by its clearing.)
     const npcs = NPCS.filter((npc) => npc.planet === planet.id);
     const rooms = [
-      { middle: new Vector3(...fromStar(planet, along)), reach: ROOM },
+      ...landingsOn(planet, ROOM_PAST).map(({ behind }) => ({
+        middle: new Vector3(...behind),
+        reach: ROOM,
+      })),
       ...npcs.flatMap((npc) => {
         if ("venue" in npc) return [];
         const middle =
@@ -51,6 +54,8 @@ export function decorFor(planet: Planet) {
     ];
     const paths = pathsFor(planet);
     const ponds = pondsFor(planet.radius, seed);
+    const town = TOWNS[planet.id];
+    const square = town && new Vector3(...town.plaza).normalize();
     const spot = new Vector3();
     items = all.filter((item) => {
       spot.set(...item.direction);
@@ -66,6 +71,11 @@ export function decorFor(planet: Planet) {
         return path.points.some((p) => p.dot(spot) > near);
       });
       if (onPath) return false;
+      // Nor on a town's square.
+      if (square) {
+        const away = square.angleTo(spot) * planet.radius;
+        if (away < town.size + reach) return false;
+      }
       const wet = ponds.some((pond) => {
         const { out, shore } = aroundPond(pond, spot, planet.radius);
         return out < shore + (solid ? BANK_ROOM + reach : 0.5);

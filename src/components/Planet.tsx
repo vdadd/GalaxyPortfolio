@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { Vector3 } from "three";
-import { PLANETS, type Planet as PlanetData } from "../data/planets";
+import {
+  PLANETS,
+  starsOn,
+  type Planet as PlanetData,
+} from "../data/planets";
 import { makeTerrainGeometry, seedFrom } from "../utils/terrain";
 import { isCloseUp } from "../store";
 import { Decor } from "./Decor";
@@ -75,7 +79,9 @@ export function Planet({ data }: { data: PlanetData }) {
       <Paths planet={data} />
       <Water planet={data} />
       <Decor planet={data} />
-      <LaunchStar planet={data} />
+      {starsOn(data.id).map((_, i) => (
+        <LaunchStar key={i} planet={data} index={i} />
+      ))}
       <Landmarks planet={data} />
       <Npcs planet={data} />
       {/* zIndexRange keeps labels at z-index 0-100 (drei's default is ~16 million),

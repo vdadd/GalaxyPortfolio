@@ -26,11 +26,11 @@ const CLOUD_WHITE = new MeshStandardMaterial({
 });
 
 const CLOUD_COUNT = 30;
-// Every planet sits within ~70 units of the galaxy's vertical center
-// line, so a ring of clouds from 110 to 320 units out can drift all
-// the way around without hitting one.
-const INNER = 110;
-const OUTER = 320;
+// Every planet sits within ~100 units of the galaxy's vertical
+// center line, so a ring of clouds from 135 to 360 units out can
+// drift all the way around without hitting one.
+const INNER = 135;
+const OUTER = 360;
 
 // The white-out starts this far from a puff's center (1 = on its
 // surface), and is solid white this deep inside it:

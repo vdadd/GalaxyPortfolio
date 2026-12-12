@@ -57,6 +57,17 @@ export function shapesOf(landmark: Landmark): Shape[] {
       ];
     case "venue":
       return VENUES[landmark.venue].shapes;
+    case "house": {
+      if (landmark.level < 2 || landmark.theme === "hobby") {
+        return [{ at: [0, 0], half: [1.4, 1.2], top: 3 }];
+      }
+      if (landmark.theme === "campus") {
+        return [{ at: [0, 0.1], half: [1.6, 1.5], top: 3.6 }];
+      }
+      return landmark.variant % 2
+        ? [{ at: [0, 0], half: [1.1, 0.95], top: 3.4 }]
+        : [{ at: [0, 0], radius: 1.5, top: 3 }];
+    }
   }
 }
 

@@ -3,16 +3,23 @@ import { makeRandom } from "../utils/noise";
 import { seedFrom } from "../utils/terrain";
 import { LANDMARKS, doorOf, footprintOf, hasDoorway } from "./landmarks";
 import { NPCS } from "./npcs";
-import { LAUNCH_STAR_DIRECTION, type Planet } from "./planets";
+import { starsOn, type Planet } from "./planets";
 import { PONDS } from "./ponds";
 import { LAUNCH_PAD } from "./solids";
+import { ROAD_WIDTH, TOWNS, roadsOn } from "./town";
 
 /**
  * A dirt path: the middle of it, as directions from the planet's
  * center about STEP units apart along the ground, and how wide it
- * is. A loop's last point joins back up with its first.
+ * is. A loop's last point joins back up with its first. A town's
+ * roads are `paved`.
  */
-export type Path = { points: Vector3[]; width: number; loop: boolean };
+export type Path = {
+  points: Vector3[];
+  width: number;
+  loop: boolean;
+  paved?: boolean;
+};
 
 const STEP = 0.4;
 const TRAIL_WIDTH = 0.95;
@@ -36,7 +43,8 @@ const cache = new Map<string, Path[]>();
 
 /**
  * A planet's paths: trails that branch out from the Launch Star
- * to every landmark and person, and one loop all the way round.
+ * (or from a town's roads) to every landmark and person, and one
+ * loop all the way round.
  * Worked out once, then kept. Paths run right up to the middle of
  * what they lead to, and buildings stand over their ends. But dens,
  * and huts with someone at the door, have doorways: their trails go
@@ -53,8 +61,11 @@ export function pathsFor(planet: Planet) {
   // it.)
   const landmarks = LANDMARKS[planet.id] ?? [];
   const doorways = landmarks.filter(hasDoorway);
+  const stars = starsOn(planet.id).map((star) =>
+    spot(star.direction, LAUNCH_PAD.radius),
+  );
   const stops: Spot[] = [
-    spot(LAUNCH_STAR_DIRECTION, LAUNCH_PAD.radius),
+    ...stars,
     ...landmarks.map((landmark) =>
       hasDoorway(landmark)
         ? { dir: doorOf(planet, landmark, PORCH), room: 0.5 }
@@ -79,11 +90,32 @@ export function pathsFor(planet: Planet) {
   ];
 
   const paths: Path[] = [];
-  // Join the stops the shortest way that reaches them all: start
-  // from the star, then keep linking the stop nearest to any stop
-  // already reached (Prim's minimum spanning tree).
-  const reached = [stops[0]];
-  const waiting = stops.slice(1);
+  // A town's roads come first. The square, its roads and the stars
+  // at their ends count as reached, so trails branch off them.
+  const town = TOWNS[planet.id];
+  const reached: Spot[] = [];
+  if (town) {
+    for (const road of roadsOn(planet)) {
+      paths.push({
+        points: road.points,
+        width: ROAD_WIDTH,
+        loop: false,
+        paved: true,
+      });
+      reached.push(...road.points.map((dir) => ({ dir, room: 0 })));
+    }
+    // Anything standing on the square needs no trail.
+    const middle = new Vector3(...town.plaza).normalize();
+    const onSquare = (s: Spot) =>
+      s.dir.angleTo(middle) * radius < town.size;
+    reached.push(...stars, ...stops.filter(onSquare));
+  } else {
+    reached.push(stops[0]);
+  }
+  // Join the stops the shortest way that reaches them all: keep
+  // linking the stop nearest to any stop already reached (Prim's
+  // minimum spanning tree).
+  const waiting = stops.filter((s) => !reached.includes(s));
   while (waiting.length > 0) {
     let best = { from: reached[0], to: 0, angle: Infinity };
     for (const from of reached) {
@@ -103,10 +135,18 @@ export function pathsFor(planet: Planet) {
   }
 
   // The loop: a wobbly ring round the whole planet, turned to
-  // pass as far as it can from every stop and pond.
-  const axis = ringAxis([...stops, ...blocked], radius);
+  // pass as far as it can from every stop and pond (and the town
+  // square, if any).
+  const square = town ? [spot(town.plaza, town.size)] : [];
+  const axis = ringAxis([...stops, ...blocked, ...square], radius);
   const ring = loop(axis, radius, random);
-  keepClear(ring, [...stops, ...blocked], radius, LOOP_WIDTH, true);
+  keepClear(
+    ring,
+    [...stops, ...blocked, ...square],
+    radius,
+    LOOP_WIDTH,
+    true,
+  );
   paths.push({ points: ring, width: LOOP_WIDTH, loop: true });
 
   // And a trail from the nearest stop out to the loop, unless the

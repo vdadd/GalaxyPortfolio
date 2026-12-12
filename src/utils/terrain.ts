@@ -17,6 +17,9 @@ export function seedFrom(text: string) {
   return h;
 }
 
+// Each planet's `hills`, by its seed.
+const HILLS = new Map(PLANETS.map((p) => [seedFrom(p.id), p.hills]));
+
 const HILL_SIZE = 12; // roughly how many units across a big hill is
 const HILL_HEIGHT = 2.8; // fractal noise is about -0.5..0.5, so hills rise/dip up to ~1.4 units
 
@@ -37,9 +40,13 @@ export function terrainHeight(direction: Vector3, radius: number, seed: number) 
   return height;
 }
 
-/** The hills alone, before any pond is dug into them. */
+/**
+ * The hills alone, before any pond is dug into them. A planet's
+ * hills keep the shape they had at its first size (its `hills`),
+ * stretched round it as it grows: wider and gentler, as high.
+ */
 function hills(direction: Vector3, radius: number, seed: number) {
-  const s = radius / HILL_SIZE;
+  const s = (HILLS.get(seed) ?? radius) / HILL_SIZE;
   return fbm(noiseField(seed), direction.x * s, direction.y * s, direction.z * s, 3) * HILL_HEIGHT;
 }
 

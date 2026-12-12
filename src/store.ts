@@ -15,6 +15,10 @@ type TravelState = {
   flying: boolean;
   // The id of the person you are talking to, or null.
   talkingTo: string | null;
+  // Which of this planet's Launch Stars you last used (see starsOn
+  // in planets.ts): the one you leave from.
+  star: number;
+  pickStar: (star: number) => void;
   openMenu: () => void;
   closeMenu: () => void;
   travelTo: (id: string) => void;
@@ -34,6 +38,8 @@ export const useTravel = create<TravelState>()((set) => ({
   view: "follow",
   flying: true,
   talkingTo: null,
+  star: 0,
+  pickStar: (star) => set({ star }),
   openMenu: () => set({ menuOpen: true }),
   closeMenu: () => set({ menuOpen: false }),
   travelTo: (id) =>
@@ -53,10 +59,11 @@ export function isCloseUp() {
 
 /**
  * A launch from a Launch Star: the planet whose star sends you off,
- * and the way it sends you (world space). Each launch makes a new
- * one, so the star can tell a new launch from the last.
+ * which of its stars, and the way it sends you (world space). Each
+ * launch makes a new one, so the star can tell a new launch from
+ * the last.
  */
-export type Launch = { from: string; aim: Vector3 };
+export type Launch = { from: string; star: number; aim: Vector3 };
 
 /**
  * Where you are and how you're moving. The player writes it every

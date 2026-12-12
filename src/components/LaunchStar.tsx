@@ -17,8 +17,9 @@ import {
   type Sprite,
 } from "three";
 import {
-  LAUNCH_STAR_DIRECTION,
+  PLANETS,
   STAR_FLOAT as FLOAT,
+  starsOn,
   type Planet,
 } from "../data/planets";
 import { LAUNCH_PAD } from "../data/solids";
@@ -184,14 +185,25 @@ const GLOW = makeGlow();
 const euler = new Euler();
 const resting = new Quaternion();
 
+type LaunchStarProps = {
+  planet: Planet;
+  index: number; // which of the planet's stars (see starsOn)
+};
+
 /**
- * The Launch Star: a glowing crystal star over a stone pad, in a
- * beam of light. Walk up to the one on your planet and press E to
- * choose where to go next.
+ * A Launch Star: a glowing crystal star over a stone pad, in a
+ * beam of light. Walk up to one on your planet and press E to
+ * choose where to go next, or to fly where it goes.
  */
-export function LaunchStar({ planet }: { planet: Planet }) {
+export function LaunchStar({ planet, index }: LaunchStarProps) {
   const isHere = useTravel((s) => s.currentPlanetId === planet.id);
-  const openMenu = useTravel((s) => s.openMenu);
+  const { direction, to } = starsOn(planet.id)[index];
+  // What its prompt offers: a flight to its planet, or the menu.
+  const actions = useMemo(() => {
+    const where = PLANETS.find((p) => p.id === to);
+    if (!where) return TRAVEL;
+    return [{ key: "E", label: `Fly to ${where.name}` }];
+  }, [to]);
   // Is the "E Travel" prompt up? Changes only when you come and go.
   const [prompting, setPrompting] = useState(false);
   const star = useRef<Group>(null);
@@ -221,8 +233,8 @@ export function LaunchStar({ planet }: { planet: Planet }) {
   // On the highest ground under the pad, like a landmark.
   const spot = useMemo(
     () =>
-      standFacingView(planet, LAUNCH_STAR_DIRECTION, LAUNCH_PAD.radius),
-    [planet],
+      standFacingView(planet, direction, LAUNCH_PAD.radius),
+    [planet, direction],
   );
   // The pad's middle in world space, where you are measured.
   const middle = useMemo(
@@ -246,10 +258,16 @@ export function LaunchStar({ planet }: { planet: Planet }) {
     const free =
       isHere && close && isCloseUp() && !menuOpen && !talkingTo;
     // If someone is standing nearer, they get the prompt and the E.
-    const reach = free ? inReach("star", distance) : null;
+    const reach = free ? inReach(`star${index}`, distance) : null;
     const ready = reach?.chosen ?? false;
     if (ready !== prompting) setPrompting(ready);
-    if (reach?.used) openMenu();
+    if (reach?.used) {
+      // Remember which star you used: you leave from it.
+      const travel = useTravel.getState();
+      travel.pickStar(index);
+      if (to) travel.travelTo(to);
+      else travel.openMenu();
+    }
 
     const t = clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
@@ -265,7 +283,7 @@ export function LaunchStar({ planet }: { planet: Planet }) {
     const launch = player.launch;
     if (launch !== shown.current) {
       shown.current = launch;
-      if (launch?.from === planet.id) {
+      if (launch?.from === planet.id && launch.star === index) {
         since.current = 0;
         aim.current.copy(launch.aim).applyQuaternion(unturn);
         aimed.current.setFromUnitVectors(Z_AXIS, aim.current);
@@ -482,7 +500,7 @@ export function LaunchStar({ planet }: { planet: Planet }) {
       ))}
 
       <Prompt
-        actions={TRAVEL}
+        actions={actions}
         shown={prompting}
         position={[0, top + FLOAT, 0]}
       />

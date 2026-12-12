@@ -1,11 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Matrix4, Vector3, type Group } from "three";
-import {
-  LANDING_FROM_STAR,
-  PLANETS,
-  type Planet,
-} from "../data/planets";
+import { PLANETS, starsOn, type Planet } from "../data/planets";
 import { NPCS, spotOf } from "../data/npcs";
 import { player, useTravel } from "../store";
 import { floorUnder, pushOut, solidsFor } from "../utils/collide";
@@ -24,7 +20,7 @@ import {
   REDUCE_MOTION,
   type Trip,
 } from "../utils/launch";
-import { fromStar, standFacingView } from "../utils/placement";
+import { landingOn, standFacingView } from "../utils/placement";
 import { Character } from "./Character";
 import { Trail } from "./Trail";
 
@@ -79,19 +75,19 @@ type Body = {
 };
 
 /**
- * You, just arrived on `planet`: a few steps from its Launch Star,
- * facing it, with your back to the camera.
+ * You, just arrived on `planet` from planet `from` (null at the
+ * very start): where landingOn says, facing the way it says.
  */
-function arrive(planet: Planet): Body {
-  const direction = fromStar(planet, LANDING_FROM_STAR);
-  const spot = standFacingView(planet, direction, 0.4);
-  // The spot faces the camera (+z), so face the other way.
-  const away = new Vector3(0, 0, -1).applyQuaternion(spot.quaternion);
+function arrive(planet: Planet, from: string | null): Body {
+  const { at, face } = landingOn(planet, from);
+  const spot = standFacingView(planet, at, 0.4, face);
+  // The spot's front (+z) faces that way.
+  const ahead = new Vector3(0, 0, 1).applyQuaternion(spot.quaternion);
   return {
     planet,
     position: spot.position,
-    heading: away,
-    facing: away.clone(),
+    heading: ahead,
+    facing: ahead.clone(),
     speed: 0,
     turning: 0,
     climb: 0,
@@ -164,19 +160,24 @@ export function Player() {
     // left, or at the very start, down from the sky.
     if (body.current?.planet !== planet) {
       const leaving = body.current?.planet ?? null;
-      const landing = arrive(planet);
+      const landing = arrive(planet, leaving?.id ?? null);
       // Land from DROP units up, and fall the rest of the way.
       landing.position.setLength(landing.position.length() + DROP);
       const { position, facing } = landing;
+      // The star you used on the planet you left.
+      const star = useTravel.getState().star;
+      const used = leaving && starsOn(leaving.id)[star];
+      const from =
+        leaving && used ? { planet: leaving, star: used.direction } : null;
       trip.current = REDUCE_MOTION
         ? null
-        : planTrip(leaving, model, planet, position, facing);
+        : planTrip(from, model, planet, position, facing);
       body.current = landing;
       if (!trip.current) useTravel.getState().setFlying(false);
       // Leaving by Launch Star? Tell it which way to send you.
       if (leaving && trip.current) {
         const aim = trip.current.route.getTangentAt(0);
-        player.launch = { from: leaving.id, aim };
+        player.launch = { from: leaving.id, star, aim };
       }
     }
 

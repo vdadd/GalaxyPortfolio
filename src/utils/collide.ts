@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from "three";
 import { decorFor } from "../data/decor";
 import { LANDMARKS, landmarkSpot } from "../data/landmarks";
 import { NPCS, spotOf } from "../data/npcs";
-import { LAUNCH_STAR_DIRECTION, type Planet } from "../data/planets";
+import { starsOn, type Planet } from "../data/planets";
 import {
   DECOR_SOLIDS,
   LAUNCH_PAD,
@@ -69,13 +69,15 @@ export function solidsFor(planet: Planet) {
       add(shape, spot.position, spot.quaternion);
     }
   }
-  // The Launch Star stands on a stone pad.
-  const pad = standFacingView(
-    planet,
-    LAUNCH_STAR_DIRECTION,
-    LAUNCH_PAD.radius,
-  );
-  add({ at: [0, 0], ...LAUNCH_PAD }, pad.position, pad.quaternion);
+  // Each Launch Star stands on a stone pad.
+  for (const star of starsOn(planet.id)) {
+    const pad = standFacingView(
+      planet,
+      star.direction,
+      LAUNCH_PAD.radius,
+    );
+    add({ at: [0, 0], ...LAUNCH_PAD }, pad.position, pad.quaternion);
+  }
   // And people stand in the way, too.
   for (const npc of NPCS) {
     if (npc.planet !== planet.id) continue;

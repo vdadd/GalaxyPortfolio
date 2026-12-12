@@ -1,6 +1,7 @@
 import { LANDMARKS, landmarkSpot, type Landmark } from "../data/landmarks";
 import type { Planet } from "../data/planets";
 import type { Placement } from "../utils/placement";
+import { House } from "./landmarks/House";
 import { Hut } from "./landmarks/Hut";
 import { Signpost } from "./landmarks/Signpost";
 import { Workshop } from "./landmarks/Workshop";
@@ -54,6 +55,15 @@ function Model({ planet, landmark, spot }: ModelProps) {
       );
     case "workshop":
       return <Workshop />;
+    case "house":
+      return (
+        <House
+          theme={landmark.theme}
+          focus={landmark.focus}
+          level={landmark.level}
+          variant={landmark.variant}
+        />
+      );
     case "venue":
       return (
         <Venue
