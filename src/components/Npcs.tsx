@@ -27,10 +27,10 @@ const EASE = 4;
 
 // People out walking stroll at WALK units a second, stop for REST
 // seconds at each end of their walk, and stop to chat once you're
-// within STOP units.
+// close enough to talk.
 const WALK = 1.1;
 const REST = 2.5;
-const STOP = 3.2;
+const STOP = RANGE;
 // Their walk is worked out in steps this many units apart.
 const STRIDE = 0.25;
 
@@ -205,10 +205,15 @@ function Person({ npc, planet }: PersonProps) {
     // Stand up along the planet's up, facing the way they walk.
     const up = local.copy(group.position).normalize();
     forward.subVectors(b, a).multiplyScalar(w.way);
-    forward.addScaledVector(up, -forward.dot(up)).normalize();
-    across.crossVectors(up, forward);
-    basis.makeBasis(across, up, forward);
-    group.quaternion.setFromRotationMatrix(basis);
+    forward.addScaledVector(up, -forward.dot(up));
+    // (Two steps in the same spot give no way to face: then keep
+    // facing the way they were.)
+    if (forward.lengthSq() > 1e-10) {
+      forward.normalize();
+      across.crossVectors(up, forward);
+      basis.makeBasis(across, up, forward);
+      group.quaternion.setFromRotationMatrix(basis);
+    }
     inverse.copy(group.quaternion).invert();
     feet.set(...planet.position).add(group.position);
     walkers.set(npc.id, group.position);

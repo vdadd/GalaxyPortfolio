@@ -154,12 +154,15 @@ export function besideRoad(
   out: number,
 ) {
   const { points } = road;
-  const i = Math.min(
-    Math.round((along / road.length) * (points.length - 1)),
-    points.length - 2,
+  // Between the two points either side of `along`, so the spot
+  // moves smoothly as `along` does.
+  const at = Math.min(
+    Math.max((along / road.length) * (points.length - 1), 0),
+    points.length - 1,
   );
-  const here = points[i];
-  const ahead = points[i + 1].clone().sub(here);
+  const i = Math.min(Math.floor(at), points.length - 2);
+  const here = points[i].clone().lerp(points[i + 1], at - i).normalize();
+  const ahead = points[i + 1].clone().sub(points[i]);
   const left = new Vector3().crossVectors(here, ahead).normalize();
   const turn = out / planet.radius;
   const beside = here
