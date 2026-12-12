@@ -5,7 +5,7 @@ import {
   starsOn,
   type Planet,
 } from "../data/planets";
-import { TOWNS } from "../data/town";
+import { TOWNS, besideRoad, roadsOn } from "../data/town";
 import { viewPoint } from "./flight";
 import { groundRadius, seedFrom } from "./terrain";
 
@@ -55,7 +55,30 @@ export function landingOn(planet: Planet, from: string | null) {
   const town = TOWNS[planet.id];
   if (!from && town?.arrive) return town.arrive;
   const stars = starsOn(planet.id);
-  const star = stars.find((s) => s.to === from) ?? stars[0];
+  const matched = stars.find((s) => s.to === from);
+  const star = matched ?? stars[0];
+  // A town with no Launch Star from where you came: land down
+  // whichever road heads out toward that planet, facing the square,
+  // so you fly straight in over the road instead of looping round
+  // the planet to come in behind a star on the far side.
+  const source = PLANETS.find((p) => p.id === from);
+  if (town && !matched && source) {
+    const toward = new Vector3(...source.position)
+      .sub(new Vector3(...planet.position))
+      .normalize();
+    let best: Vec3 | null = null;
+    let bestScore = -Infinity;
+    for (const road of roadsOn(planet)) {
+      const along = Math.min(LANDING_IN_TOWN, road.length - 1);
+      const { beside } = besideRoad(planet, road, along, 0);
+      const score = beside.dot(toward);
+      if (score > bestScore) {
+        bestScore = score;
+        best = beside.toArray() as Vec3;
+      }
+    }
+    if (best) return { at: best, face: town.plaza };
+  }
   if (town) {
     const at = fromStar(
       planet,
@@ -65,7 +88,15 @@ export function landingOn(planet: Planet, from: string | null) {
     );
     return { at, face: town.plaza };
   }
-  const at = fromStar(planet, star.direction, LANDING_FROM_STAR);
+  // Land on the side of the star facing where you came from, facing
+  // the star, so you fly straight in to it.
+  const side = source
+    ? (new Vector3(...source.position)
+        .sub(new Vector3(...planet.position))
+        .normalize()
+        .toArray() as Vec3)
+    : undefined;
+  const at = fromStar(planet, star.direction, LANDING_FROM_STAR, side);
   return { at, face: star.direction };
 }
 
