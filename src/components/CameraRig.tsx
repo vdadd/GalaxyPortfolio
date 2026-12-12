@@ -82,6 +82,10 @@ const TITLE_FAR = 92;
 const TITLE_UP = 26;
 const TITLE_DRIFT = 0.035;
 const TITLE_LOOK_UP = 16;
+// Landing with a thud shakes the camera, at most SHAKE units, dying
+// away over SHAKE_TIME seconds.
+const SHAKE = 0.3;
+const SHAKE_TIME = 0.45;
 const Y_UP = new Vector3(0, 1, 0);
 
 // The parts of OrbitControls this file uses. R3F types
@@ -390,6 +394,15 @@ export function CameraRig() {
 
     // The spot moves with you, so the camera keeps up as you walk.
     camera.position.copy(want);
+    // Just landed with a thud? Shake.
+    const since = performance.now() / 1000 - player.thudAt;
+    if (since < SHAKE_TIME && !REDUCE_MOTION) {
+      const left = 1 - since / SHAKE_TIME;
+      const amount = SHAKE * left * left;
+      camera.position.addScaledVector(up, Math.sin(since * 70) * amount);
+      side.crossVectors(up, behind).normalize();
+      camera.position.addScaledVector(side, Math.sin(since * 53) * amount * 0.5);
+    }
     // Screen-up turns to match the up under your feet.
     camera.up.lerp(up, blend).normalize();
     aim.copy(player.position).addScaledVector(up, LOOK_UP);

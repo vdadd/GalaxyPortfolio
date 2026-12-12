@@ -117,4 +117,8 @@ export const player = {
   along: 0,
   // The latest launch, or null before the first.
   launch: null as Launch | null,
+  // When you last landed hard, coming in to a planet, in seconds
+  // (performance.now() / 1000): the dust, the camera shake and the
+  // thump all start from it.
+  thudAt: -Infinity,
 };
