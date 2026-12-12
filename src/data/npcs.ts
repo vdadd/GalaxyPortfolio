@@ -105,7 +105,7 @@ export const NPCS: Npc[] = [
         url: "https://www.linkedin.com/in/vivek-dadi/",
         label: "Open LinkedIn",
       },
-      { url: "mailto:vkd5179@psu.edu", label: "Email Vivek" },
+      { url: "mailto:vivekdadi05@gmail.com", label: "Email Vivek" },
       // Served from public/, at the site's root.
       { url: "/Vivek_Dadi_Resume.pdf", label: "Open résumé" },
     ],
