@@ -76,6 +76,9 @@ export function shapesOf(landmark: Landmark): Shape[] {
 // step up onto it from the high side, or jump up from the low one.
 export const LAUNCH_PAD = { radius: 1, top: 0.3 };
 
+// A street lamp's iron post.
+export const LAMP = { radius: 0.16, top: 3.1 };
+
 // Someone you can talk to: about as wide as their shoulders, and a
 // bit taller than you, hat and all.
 export const NPC_BODY = { radius: 0.35, top: 1.9 };

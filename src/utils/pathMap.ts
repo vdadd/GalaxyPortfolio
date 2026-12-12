@@ -16,7 +16,6 @@ import { TOWNS } from "../data/town";
  * holds how far that spot is from the edge of the nearest path:
  *  - red: from a dirt path's edge
  *  - green: from paving (roads, walks to doors, the town square)
- *  - blue: how far out across the town square, from its middle
  * The ground's shading reads it to draw the paths right onto the
  * terrain (see groundMaterial.ts).
  *
@@ -163,7 +162,6 @@ export function pathMapFor(planet: Planet) {
   const size = MAP_WIDTH * MAP_HEIGHT;
   const dirt: Field = new Float32Array(size).fill(REACH);
   const paved: Field = new Float32Array(size).fill(REACH);
-  const square: Field = new Float32Array(size).fill(1);
   const { radius } = planet;
 
   pathsFor(planet).forEach((path, n) => {
@@ -177,7 +175,7 @@ export function pathMapFor(planet: Planet) {
     else blendInto(dirt, near, BLEND_DIRT);
   });
 
-  // The town square: a round of paving, and how far across it.
+  // The town square: a round of paving.
   const town = TOWNS[planet.id];
   if (town) {
     const middle = new Vector3(...town.plaza).normalize();
@@ -186,7 +184,6 @@ export function pathMapFor(planet: Planet) {
       p.set(x, y, z);
       const out = p.angleTo(middle) * radius;
       paved[k] = smin(paved[k], out - town.size, BLEND_PAVED);
-      square[k] = Math.min(square[k], out / town.size);
     });
   }
 
@@ -197,7 +194,7 @@ export function pathMapFor(planet: Planet) {
   for (let i = 0; i < size; i++) {
     data[i * 4] = pack(dirt[i]);
     data[i * 4 + 1] = pack(paved[i]);
-    data[i * 4 + 2] = Math.round(Math.min(square[i], 1) * 255);
+    data[i * 4 + 2] = 0;
     data[i * 4 + 3] = 255;
   }
   const texture = new DataTexture(data, MAP_WIDTH, MAP_HEIGHT, RGBAFormat);

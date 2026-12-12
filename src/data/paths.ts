@@ -9,10 +9,10 @@ import { LAUNCH_PAD } from "./solids";
 import { ROAD_WIDTH, TOWNS, roadsOn } from "./town";
 
 /**
- * A dirt path: the middle of it, as directions from the planet's
- * center about STEP units apart along the ground, and how wide it
- * is. A loop's last point joins back up with its first. A town's
- * roads, and the walks up to its doors, are `paved` with cobbles.
+ * A path: the middle of it, as directions from the planet's center
+ * about STEP units apart along the ground, and how wide it is. A
+ * loop's last point joins back up with its first. Every path is
+ * `paved` with cobbles now; one that isn't would be dirt.
  */
 export type Path = {
   points: Vector3[];
@@ -64,18 +64,13 @@ export function pathsFor(planet: Planet) {
   const stars = starsOn(planet.id).map((star) =>
     spot(star.direction, LAUNCH_PAD.radius),
   );
-  // The stops out front of doors: in a town, the walks to them are
-  // cobbled.
-  const doorSteps = new Set<Spot>();
   const stops: Spot[] = [
     ...stars,
     ...landmarks.map((landmark) => {
       if (!hasDoorway(landmark)) {
         return spot(landmark.direction, footprintOf(landmark) * 0.8);
       }
-      const step = { dir: doorOf(planet, landmark, PORCH), room: 0.5 };
-      doorSteps.add(step);
-      return step;
+      return { dir: doorOf(planet, landmark, PORCH), room: 0.5 };
     }),
     ...NPCS.flatMap((npc) =>
       npc.planet === planet.id &&
@@ -139,8 +134,7 @@ export function pathsFor(planet: Planet) {
     );
     const points = trail(best.from.dir, to.dir, radius, random);
     keepClear(points, others, radius, TRAIL_WIDTH, false);
-    const walk = Boolean(town) && doorSteps.has(to);
-    paths.push({ points, width: TRAIL_WIDTH, loop: false, paved: walk });
+    paths.push({ points, width: TRAIL_WIDTH, loop: false, paved: true });
   }
 
   // The loop: a wobbly ring round the whole planet, turned to
@@ -156,7 +150,7 @@ export function pathsFor(planet: Planet) {
     LOOP_WIDTH,
     true,
   );
-  paths.push({ points: ring, width: LOOP_WIDTH, loop: true });
+  paths.push({ points: ring, width: LOOP_WIDTH, loop: true, paved: true });
 
   // And a trail from the nearest stop out to the loop, unless the
   // loop already passes close by.
@@ -173,7 +167,7 @@ export function pathsFor(planet: Planet) {
     );
     const points = trail(link.stop.dir, link.at, radius, random);
     keepClear(points, others, radius, TRAIL_WIDTH, false);
-    paths.push({ points, width: TRAIL_WIDTH, loop: false });
+    paths.push({ points, width: TRAIL_WIDTH, loop: false, paved: true });
   }
 
   // Last, the trail to each doorway runs straight in from its stop.
@@ -185,7 +179,7 @@ export function pathsFor(planet: Planet) {
       points,
       width: TRAIL_WIDTH,
       loop: false,
-      paved: Boolean(town),
+      paved: true,
     });
   }
 

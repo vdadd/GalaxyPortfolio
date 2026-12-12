@@ -72,7 +72,7 @@ export function footprintOf(landmark: Landmark) {
 // square, and which side (+1 the left, walking out of town). Near
 // the square they're plain; past NEAR of the way out they take on
 // a little of the road's theme, and past FAR they're all about it.
-const HOUSE_SLOTS: [number, 1 | -1][] = [
+export const HOUSE_SLOTS: [number, 1 | -1][] = [
   [6, 1],
   [8.5, -1],
   [11, 1],

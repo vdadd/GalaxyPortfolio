@@ -1,10 +1,12 @@
 import { Quaternion, Vector3 } from "three";
 import { decorFor } from "../data/decor";
+import { lampsFor } from "../data/lamps";
 import { LANDMARKS, landmarkSpot } from "../data/landmarks";
 import { NPCS, spotOf } from "../data/npcs";
 import { starsOn, type Planet } from "../data/planets";
 import {
   DECOR_SOLIDS,
+  LAMP,
   LAUNCH_PAD,
   NPC_BODY,
   shapesOf,
@@ -77,6 +79,11 @@ export function solidsFor(planet: Planet) {
       LAUNCH_PAD.radius,
     );
     add({ at: [0, 0], ...LAUNCH_PAD }, pad.position, pad.quaternion);
+  }
+  // Street lamps in town.
+  for (const lamp of lampsFor(planet)) {
+    const spot = standFacingView(planet, lamp, LAMP.radius);
+    add({ at: [0, 0], ...LAMP }, spot.position, spot.quaternion);
   }
   // And people stand in the way, too. (People out walking move,
   // so the player keeps clear of them another way.)

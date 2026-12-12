@@ -13,6 +13,7 @@ import { isCloseUp, useTravel } from "../store";
 import { Decor } from "./Decor";
 import { LaunchStar } from "./LaunchStar";
 import { Landmarks } from "./Landmarks";
+import { Lamps } from "./Lamps";
 import { Npcs } from "./Npcs";
 import { Water } from "./Water";
 
@@ -86,6 +87,7 @@ export function Planet({ data }: { data: PlanetData }) {
         <LaunchStar key={i} planet={data} index={i} />
       ))}
       <Landmarks planet={data} />
+      <Lamps planet={data} />
       <Npcs planet={data} />
       {/* zIndexRange keeps labels at z-index 0-100 (drei's default is ~16 million),
           so the travel menu (z-index 1000) can sit on top of them. */}

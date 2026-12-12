@@ -1,4 +1,5 @@
-import { MeshStandardMaterial } from "three";
+import { MeshStandardMaterial, Vector3 } from "three";
+import { TOWNS } from "../data/town";
 import type { Planet } from "../data/planets";
 import { REACH, pathMapFor } from "./pathMap";
 
@@ -8,10 +9,10 @@ import { REACH, pathMapFor } from "./pathMap";
  * (see pathMap.ts):
  *  - dirt trails: packed earth, darker toward the edges, with
  *    pebbles scattered in it, thicker near the edges
- *  - paving (a town's roads, walks and square): cobblestones of
- *    warm and cool greys with dark grout between, edged with a curb
- *    of longer stones; the square has rings of darker stones and a
- *    round stone in the middle
+ *  - paving (a town's roads, walks and square): storybook
+ *    cobblestones in slate blue, lavender and pale stone with dark
+ *    grout, edged with golden sandstone; the square has a ring of
+ *    blue stones and a gold star set in deep blue in the middle
  * The stones come from 3D cell noise on the planet's surface, so
  * they need no texture and never stretch.
  */
@@ -24,8 +25,22 @@ export function makeGroundMaterial(planet: Planet) {
     emissiveIntensity: 0,
   });
   const pathMap = pathMapFor(planet);
+  // The town square, if there is one: its middle and two
+  // directions across it, to lay the star out by.
+  const town = TOWNS[planet.id];
+  const middle = new Vector3(...(town?.plaza ?? [0, 1, 0])).normalize();
+  const east = new Vector3(1, 0, 0);
+  if (Math.abs(middle.x) > 0.9) east.set(0, 0, 1);
+  east.addScaledVector(middle, -east.dot(middle)).normalize();
+  const north = new Vector3().crossVectors(middle, east);
+  const square = { middle, east, north, size: town?.size ?? 0 };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.pathMap = { value: pathMap };
+    shader.uniforms.plazaMid = { value: square.middle };
+    shader.uniforms.plazaEast = { value: square.east };
+    shader.uniforms.plazaNorth = { value: square.north };
+    shader.uniforms.plazaSize = { value: square.size };
+    shader.uniforms.planetRadius = { value: planet.radius };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -46,7 +61,28 @@ export function makeGroundMaterial(planet: Planet) {
 
 const HELPERS = /* glsl */ `
 uniform sampler2D pathMap;
+uniform vec3 plazaMid;
+uniform vec3 plazaEast;
+uniform vec3 plazaNorth;
+uniform float plazaSize;
+uniform float planetRadius;
 varying vec3 vPlanet;
+
+// How far from the edge of a five-pointed star, outer radius r,
+// its inner corners rf of the way in (below 0 inside). After
+// Inigo Quilez's 2D distance functions.
+float star5(vec2 p, float r, float rf) {
+  const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+  const vec2 k2 = vec2(-k1.x, k1.y);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= r;
+  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0, 1);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
 
 float hash13(vec3 p) {
   p = fract(p * 0.1031);
@@ -107,7 +143,11 @@ const PATHS = /* glsl */ `
   vec4 map = texture2D(pathMap, mapUv);
   float dirt = (map.r - 0.5) * ${(2 * REACH).toFixed(3)};
   float paved = (map.g - 0.5) * ${(2 * REACH).toFixed(3)};
-  float across = map.b;
+  // How far out across the town square: 0 in the middle, 1 at its
+  // edge (and more past it). Big with no square.
+  float across = plazaSize > 0.0
+    ? acos(clamp(dot(dir, plazaMid), -1.0, 1.0)) * planetRadius / plazaSize
+    : 99.0;
 
   // How soft an edge is: about a pixel. (Worked out out here, not
   // inside the ifs below, where it isn't reliable.)
@@ -137,38 +177,56 @@ const PATHS = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, earth, on);
   }
 
-  // Cobblestones.
+  // The town square's star, worked out out here too (it needs
+  // fwidth): where you are on the square, laid flat, in units from its
+  // middle, and how far from the star's edge.
+  vec2 onSquare = vec2(dot(dir, plazaEast), dot(dir, plazaNorth)) * planetRadius;
+  float starEdge = star5(onSquare, 0.3 * plazaSize, 0.45);
+  float starSoft = fwidth(starEdge) + 0.01;
+
+  // Cobblestones, in slate blues, lavenders and pale stone, with
+  // the odd sandy one, and dark grout between.
   if (paved < 0.3) {
     float on = 1.0 - smoothstep(-pavedSoft, pavedSoft, paved);
-    vec4 stone = cells(vPlanet * 3.6);
+    vec4 stone = cells(vPlanet * 3.2);
     float gap = stone.y - stone.x;
-    vec3 warm = srgb(vec3(0.80, 0.75, 0.66));
-    vec3 cool = srgb(vec3(0.66, 0.68, 0.70));
-    vec3 colour = mix(warm, cool, stone.z);
-    colour *= 0.82 + 0.26 * stone.w;
+    vec3 colour = srgb(vec3(0.56, 0.61, 0.73));
+    colour = mix(colour, srgb(vec3(0.67, 0.63, 0.76)), step(0.38, stone.z));
+    colour = mix(colour, srgb(vec3(0.80, 0.79, 0.76)), step(0.68, stone.z));
+    colour = mix(colour, srgb(vec3(0.82, 0.73, 0.56)), step(0.9, stone.z));
+    colour *= 0.86 + 0.22 * stone.w;
     // Rounded stones: lighter in the middle, darker to the edges.
-    colour *= 0.84 + 0.22 * smoothstep(0.0, 0.45, gap);
+    colour *= 0.8 + 0.28 * smoothstep(0.0, 0.5, gap);
     colour *= 0.95 + 0.1 * vnoise(vPlanet * 14.0);
-    vec3 grout = srgb(vec3(0.42, 0.38, 0.33));
-    vec3 cobble = mix(grout, colour, smoothstep(0.05, 0.13, gap));
+    vec3 grout = srgb(vec3(0.38, 0.37, 0.45));
+    vec3 cobble = mix(grout, colour, smoothstep(0.035, 0.09, gap));
 
-    // The square: rings of darker stones, and one round stone in
-    // the middle.
+    // The square: a ring of blue stones, and in the middle a gold
+    // star set in a round of deep blue, rimmed with gold.
     if (across < 1.0) {
-      float ring = 1.0 - smoothstep(0.03, 0.05, abs(across - 0.45));
-      ring = max(ring, 1.0 - smoothstep(0.03, 0.05, abs(across - 0.8)));
-      cobble = mix(cobble, cobble * srgb(vec3(0.78, 0.8, 0.86)), ring);
-      float boss = 1.0 - smoothstep(0.15, 0.17, across);
-      float lip = 1.0 - smoothstep(0.012, 0.03, abs(across - 0.16));
-      vec3 medallion = srgb(vec3(0.74, 0.70, 0.62)) * (0.9 + 0.1 * vnoise(vPlanet * 6.0));
-      cobble = mix(cobble, medallion, boss);
-      cobble = mix(cobble, grout, lip);
+      float ring = 1.0 - smoothstep(0.035, 0.055, abs(across - 0.72));
+      cobble = mix(cobble, cobble * srgb(vec3(0.62, 0.7, 0.95)), ring);
+      vec3 night = srgb(vec3(0.18, 0.24, 0.52)) * (0.9 + 0.15 * vnoise(vPlanet * 5.0));
+      // A few specks of light in the blue, like stars.
+      vec4 speck = cells(vPlanet * 9.0);
+      night = mix(night, srgb(vec3(0.85, 0.9, 1.0)), (1.0 - smoothstep(0.06, 0.1, speck.x)) * step(0.8, speck.z));
+      vec3 gold = srgb(vec3(0.96, 0.78, 0.30));
+      float disk = 1.0 - smoothstep(0.4, 0.41, across);
+      float rim = 1.0 - smoothstep(0.018, 0.028, abs(across - 0.4));
+      cobble = mix(cobble, night, disk);
+      cobble = mix(cobble, gold * 0.9, rim);
+      float inStar = 1.0 - smoothstep(-starSoft, starSoft, starEdge);
+      // Lit on one side of each point and shaded on the other, so
+      // it looks raised.
+      float facet = 0.85 + 0.25 * sign(sin(5.0 * atan(onSquare.y, onSquare.x) * 2.0));
+      cobble = mix(cobble, gold * facet, inStar);
     }
 
-    // A curb of longer, darker stones along the edge.
-    vec4 block = cells(vPlanet * 1.6);
-    float curb = smoothstep(-0.27, -0.23, paved);
-    vec3 kerb = srgb(vec3(0.58, 0.55, 0.50)) * (0.88 + 0.18 * block.z);
+    // A curb of long golden sandstone blocks along the edge.
+    vec4 block = cells(vPlanet * 1.5);
+    float curb = smoothstep(-0.32, -0.27, paved);
+    vec3 kerb = srgb(vec3(0.84, 0.70, 0.44)) * (0.88 + 0.18 * block.z);
+    kerb *= 0.9 + 0.15 * smoothstep(0.0, 0.3, block.y - block.x);
     kerb = mix(grout, kerb, smoothstep(0.03, 0.08, block.y - block.x));
     cobble = mix(cobble, kerb, curb);
 
