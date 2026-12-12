@@ -9,7 +9,7 @@ import {
 import { PLANETS } from "./planets";
 import { NPC_BODY } from "./solids";
 import type { Voice } from "../utils/voice";
-import { besideRoad, roadsOn } from "./town";
+import { ROAD_WIDTH, besideRoad, roadsOn } from "./town";
 import { VENUES, type VenueId } from "./venues";
 
 type Vec3 = [number, number, number];
@@ -113,6 +113,10 @@ export type Wander = {
   to: number;
   side: number;
 };
+
+// People out walking keep to the edge of the road, like a
+// sidewalk, leaving the middle clear to get past them.
+const SIDEWALK = ROAD_WIDTH / 2 - 0.45;
 
 const instagram = (handle: string): Link => ({
   url: `https://www.instagram.com/${handle}/`,
@@ -492,7 +496,7 @@ export const NPCS: Npc[] = [
   {
     id: "pip",
     planet: "welcome",
-    wander: { road: 1, from: 5.5, to: 14, side: -0.45 },
+    wander: { road: 1, from: 5.5, to: 14, side: -SIDEWALK },
     name: "Pip",
     look: "baker",
     voice: { low: false, pitch: 1.15, warm: true },
@@ -507,7 +511,7 @@ export const NPCS: Npc[] = [
   {
     id: "ada",
     planet: "welcome",
-    wander: { road: 0, from: 9, to: 18, side: 0.45 },
+    wander: { road: 0, from: 9, to: 18, side: SIDEWALK },
     name: "Ada",
     look: "scientist",
     voice: { low: false, rate: 1.1 },
@@ -523,7 +527,7 @@ export const NPCS: Npc[] = [
   {
     id: "rory",
     planet: "welcome",
-    wander: { road: 1, from: 11, to: 19, side: 0.45 },
+    wander: { road: 1, from: 11, to: 19, side: SIDEWALK },
     name: "Rory",
     look: "student",
     voice: { low: true, rate: 1.1 },
@@ -538,7 +542,7 @@ export const NPCS: Npc[] = [
   {
     id: "mo",
     planet: "welcome",
-    wander: { road: 0, from: 5.5, to: 10, side: -0.45 },
+    wander: { road: 0, from: 5.5, to: 10, side: -SIDEWALK },
     name: "Mo",
     look: "elder",
     voice: { low: true, pitch: 0.75, rate: 0.85 },
@@ -553,7 +557,7 @@ export const NPCS: Npc[] = [
   {
     id: "jojo",
     planet: "welcome",
-    wander: { road: 2, from: 11, to: 16, side: 0.45 },
+    wander: { road: 2, from: 11, to: 16, side: SIDEWALK },
     name: "Jojo",
     look: "skater",
     voice: { low: false, rate: 1.12 },
@@ -568,7 +572,7 @@ export const NPCS: Npc[] = [
   {
     id: "tempo",
     planet: "interests",
-    wander: { road: 1, from: 4.5, to: 13, side: 0.45 },
+    wander: { road: 1, from: 4.5, to: 13, side: SIDEWALK },
     name: "Tempo",
     look: "rocker",
     voice: { low: true, rate: 0.95 },
@@ -582,7 +586,7 @@ export const NPCS: Npc[] = [
   {
     id: "rep",
     planet: "interests",
-    wander: { road: 2, from: 4.5, to: 15, side: -0.45 },
+    wander: { road: 2, from: 4.5, to: 15, side: -SIDEWALK },
     name: "Rep",
     look: "gymgoer",
     voice: { low: true, pitch: 0.8 },
@@ -596,7 +600,7 @@ export const NPCS: Npc[] = [
   {
     id: "sunday",
     planet: "interests",
-    wander: { road: 3, from: 5, to: 18, side: 0.45 },
+    wander: { road: 3, from: 5, to: 18, side: SIDEWALK },
     name: "Sunday",
     look: "fan",
     voice: { low: false, rate: 1.12 },
@@ -610,7 +614,7 @@ export const NPCS: Npc[] = [
   {
     id: "combo",
     planet: "interests",
-    wander: { road: 4, from: 4.5, to: 12, side: -0.45 },
+    wander: { road: 4, from: 4.5, to: 12, side: -SIDEWALK },
     name: "Combo",
     look: "student",
     voice: { low: true, pitch: 1.1 },

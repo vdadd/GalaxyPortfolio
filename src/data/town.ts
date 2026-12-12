@@ -93,7 +93,7 @@ export const TOWNS: Record<string, Town> = {
 };
 
 /** How wide a road is, and how far apart its points are. */
-export const ROAD_WIDTH = 1.8;
+export const ROAD_WIDTH = 3;
 const STEP = 0.4;
 // Roads swing gently from side to side, up to this many units: an
 // S, so they still leave the square and reach the star head on.

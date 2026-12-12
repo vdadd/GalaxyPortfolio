@@ -22,8 +22,8 @@ export type Path = {
 };
 
 const STEP = 0.4;
-const TRAIL_WIDTH = 0.95;
-const LOOP_WIDTH = 1.15;
+const TRAIL_WIDTH = 1.6;
+const LOOP_WIDTH = 1.8;
 // Trails wander from side to side by up to this share of their
 // length, at most WANDER_MOST units. The loop wanders LOOP_WANDER.
 const WANDER = 0.12;

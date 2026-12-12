@@ -91,8 +91,11 @@ const HOUSE_ROOM = 1.75;
 // A house's middle stands this far out from the edge of the road.
 const SET_BACK = 2.2;
 
-/** The houses along a town's roads, if it has any. */
-function townHouses(planetId: string): Landmark[] {
+/**
+ * The houses along a town's roads, if it has any, keeping clear of
+ * the landmarks in `besides`.
+ */
+function townHouses(planetId: string, besides: Landmark[] = []): Landmark[] {
   const planet = PLANETS.find((p) => p.id === planetId);
   const town = TOWNS[planetId];
   if (!planet || !town) return [];
@@ -102,6 +105,10 @@ function townHouses(planetId: string): Landmark[] {
   );
   const square = new Vector3(...town.plaza).normalize();
   const placed: Vector3[] = [];
+  const others = besides.map((landmark) => ({
+    at: new Vector3(...landmark.direction).normalize(),
+    room: footprintOf(landmark) + HOUSE_ROOM + 0.5,
+  }));
   // How far apart two spots on the ground are, in units.
   const apart = (a: Vector3, b: Vector3) => a.angleTo(b) * planet.radius;
   // Where roads leave the square close together, a spot by one
@@ -109,7 +116,8 @@ function townHouses(planetId: string): Landmark[] {
   const roomFor = (spot: Vector3) =>
     apart(spot, square) > town.size + HOUSE_ROOM &&
     stars.every((star) => apart(spot, star) > STAR_ROOM) &&
-    placed.every((other) => apart(spot, other) > HOUSE_ROOM * 2) &&
+    placed.every((other) => apart(spot, other) > HOUSE_ROOM * 2 + 0.8) &&
+    others.every((other) => apart(spot, other.at) > other.room) &&
     roads.every((road) =>
       road.points.every(
         (p) => apart(spot, p) > ROAD_WIDTH / 2 + HOUSE_ROOM,
@@ -157,6 +165,17 @@ const VENUE_SPOTS: Vec3[] = [
 ];
 
 /** Every planet's landmarks, by planet id. */
+// Vivek's hut, just off Welcome's square, with a guide at the door.
+const VIVEKS_HUT: Landmark = {
+  kind: "hut",
+  id: "welcome",
+  direction: [0, 0.093, 0.996],
+  faces: TOWNS.welcome.plaza,
+  roof: "#e0574a",
+  size: 0.8,
+  sign: ["Vivek Dadi", "CS @ Penn State", "Class of 2028"],
+};
+
 export const LANDMARKS: Record<string, Landmark[]> = {
   welcome: [
     {
@@ -169,17 +188,8 @@ export const LANDMARKS: Record<string, Landmark[]> = {
         { label: "Hobbies", to: "interests" },
       ],
     },
-    {
-      // Vivek's hut, just off the square, with a guide at the door.
-      kind: "hut",
-      id: "welcome",
-      direction: [0, 0.093, 0.996],
-      faces: TOWNS.welcome.plaza,
-      roof: "#e0574a",
-      size: 0.8,
-      sign: ["Vivek Dadi", "CS @ Penn State", "Class of 2028"],
-    },
-    ...townHouses("welcome"),
+    VIVEKS_HUT,
+    ...townHouses("welcome", [VIVEKS_HUT]),
   ],
   projects: [{ kind: "workshop", direction: [-0.53, 0.77, 0.35] }],
   experience: EXPERIENCE.map((entry, i) => {
