@@ -8,12 +8,12 @@ import {
   type Planet as PlanetData,
 } from "../data/planets";
 import { makeTerrainGeometry, seedFrom } from "../utils/terrain";
+import { makeGroundMaterial } from "../utils/groundMaterial";
 import { isCloseUp, useTravel } from "../store";
 import { Decor } from "./Decor";
 import { LaunchStar } from "./LaunchStar";
 import { Landmarks } from "./Landmarks";
 import { Npcs } from "./Npcs";
-import { Paths } from "./Paths";
 import { Water } from "./Water";
 
 const LABEL_HEIGHT = 5; // above the planet's base radius, clear of the tallest trees
@@ -41,6 +41,9 @@ export function Planet({ data }: { data: PlanetData }) {
   );
   // Free the geometry's GPU memory if this planet is ever removed.
   useEffect(() => () => terrain.dispose(), [terrain]);
+  // The grass, with the paths drawn onto it.
+  const ground = useMemo(() => makeGroundMaterial(data), [data]);
+  useEffect(() => () => ground.dispose(), [ground]);
 
   // Where the label floats, in world space.
   const labelPoint = useMemo(
@@ -70,15 +73,13 @@ export function Planet({ data }: { data: PlanetData }) {
         onPointerOver={() => setHovered(true)}
         onPointerOut={() => setHovered(false)}
       >
-        <meshStandardMaterial
-          vertexColors // use the light/dark grass baked into each triangle
-          flatShading
-          roughness={0.9}
-          emissive="#ffffff" // a soft brighten when you hover the planet
+        {/* A soft brighten when you hover the planet. */}
+        <primitive
+          object={ground}
+          attach="material"
           emissiveIntensity={hovered ? 0.05 : 0}
         />
       </mesh>
-      <Paths planet={data} />
       <Water planet={data} />
       <Decor planet={data} />
       {starsOn(data.id).map((_, i) => (
