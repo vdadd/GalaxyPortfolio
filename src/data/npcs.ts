@@ -8,6 +8,7 @@ import {
 } from "./landmarks";
 import { PLANETS } from "./planets";
 import { NPC_BODY } from "./solids";
+import { besideRoad, roadsOn } from "./town";
 import { VENUES, type VenueId } from "./venues";
 
 type Vec3 = [number, number, number];
@@ -31,9 +32,31 @@ export const ROLE_LOOKS = [
   "rocker",
   "skater",
 ] as const;
+// The people who live in the towns, and the special guests.
+export const TOWN_LOOKS = [
+  "baker",
+  "scientist",
+  "student",
+  "elder",
+  "fisher",
+  "frontman",
+  "quarterback",
+  "tennis",
+] as const;
 export type HobbyLook = (typeof HOBBY_LOOKS)[number];
 export type RoleLook = (typeof ROLE_LOOKS)[number];
-export type Look = "attendant" | "builder" | HobbyLook | RoleLook;
+export type TownLook = (typeof TOWN_LOOKS)[number];
+export type Look =
+  | "attendant"
+  | "builder"
+  | HobbyLook
+  | RoleLook
+  | TownLook;
+
+/** Is this how someone in a town, or a special guest, dresses? */
+export function isTownLook(look: Look): look is TownLook {
+  return (TOWN_LOOKS as readonly string[]).includes(look);
+}
 
 /** Is this how someone on the Hobbies planet dresses? */
 export function isHobbyLook(look: Look): look is HobbyLook {
@@ -50,8 +73,9 @@ export const LINK_KEYS = ["1", "2", "3", "4"];
  * Someone you can walk up to and talk to, a box of text at a time.
  * Each stands on a planet: out in the open, at a direction from
  * its center like a landmark; inside a venue, at `at` (x, z) on
- * its floor; or outside a hut, at `at` (x, z) from its middle (its door
- * faces +z).
+ * its floor; outside a hut, at `at` (x, z) from its middle (its
+ * door faces +z); or out walking up and down a town's road (see
+ * Wander).
  */
 export type Npc = {
   id: string;
@@ -63,11 +87,30 @@ export type Npc = {
   // Pages to open, if any: 1 opens the first, 2 the second, and
   // so on (see LINK_KEYS).
   links?: Link[];
+  // Off the beaten path, for the curious to find: no trail leads
+  // to them.
+  secret?: boolean;
 } & (
-  | { direction: Vec3 }
+  // `faces`: the spot (a direction from the center) they turn to,
+  // if not the camera's side.
+  | { direction: Vec3; faces?: Vec3 }
   | { venue: VenueId; at: [number, number] }
   | { hut: string; at: [number, number] }
+  | { wander: Wander }
 );
+
+/**
+ * A walk up and down one of a town's roads (see roadsOn): from
+ * `from` units out of the square to `to`, `side` units left of
+ * its middle (right, below 0), and back, stopping for a moment at
+ * each end.
+ */
+export type Wander = {
+  road: number;
+  from: number;
+  to: number;
+  side: number;
+};
 
 const instagram = (handle: string): Link => ({
   url: `https://www.instagram.com/${handle}/`,
@@ -348,6 +391,258 @@ export const NPCS: Npc[] = [
     ],
     links: [instagram("behrend_sga")],
   },
+  // ---- Special guests ----
+  // Real people who stopped by, each with a page to learn more.
+  {
+    id: "jesse",
+    planet: "interests",
+    venue: "music",
+    at: [-0.35, -0.05],
+    name: "Jesse Rutherford",
+    look: "frontman",
+    about: "Special guest",
+    lines: [
+      "Oh, hey. I'm Jesse Rutherford. I sing in The Neighbourhood.",
+      "We started out in Newbury Park, California, back in 2011. " +
+        "Moody, a little dark, a lot of black and white.",
+      "Somebody on this planet has our songs on repeat. I'm not " +
+        "naming names.",
+      "Press 1 to learn more about me, or 2 for the band.",
+    ],
+    links: [
+      {
+        url: "https://en.wikipedia.org/wiki/Jesse_Rutherford",
+        label: "Learn more about me",
+      },
+      {
+        url: "https://en.wikipedia.org/wiki/The_Neighbourhood",
+        label: "About The Neighbourhood",
+      },
+    ],
+  },
+  {
+    id: "aaron",
+    planet: "interests",
+    venue: "football",
+    at: [0.2, 1.5],
+    name: "Aaron Rodgers",
+    look: "quarterback",
+    about: "Special guest",
+    lines: [
+      "Aaron Rodgers, quarterback. Mind if I warm up here?",
+      "Four MVP awards, and a ring from Super Bowl XLV. Green Bay, " +
+        "New York, then Pittsburgh: I've thrown a lot of footballs " +
+        "in a lot of places.",
+      "I hear someone around here bleeds black and gold. Good " +
+        "taste.",
+      "Press 1 to learn more about me.",
+    ],
+    links: [
+      {
+        url: "https://en.wikipedia.org/wiki/Aaron_Rodgers",
+        label: "Learn more about me",
+      },
+    ],
+  },
+  {
+    id: "roger",
+    planet: "experience",
+    venue: "pickleball",
+    at: [0, 1.9],
+    name: "Roger Federer",
+    look: "tennis",
+    about: "Special guest",
+    lines: [
+      "Hello! Roger Federer. I used to play a little tennis.",
+      "Twenty Grand Slam singles titles, eight of them at " +
+        "Wimbledon.",
+      "Pickleball, though? Smaller court, same footwork. I came to " +
+        "see what all the fuss is about.",
+      "Press 1 to learn more about me.",
+    ],
+    links: [
+      {
+        url: "https://en.wikipedia.org/wiki/Roger_Federer",
+        label: "Learn more about me",
+      },
+    ],
+  },
+
+  // ---- Townspeople ----
+  // Out walking Welcome's roads (0 to Projects, 1 to Experience,
+  // 2 to Hobbies) and the Hobbies town's (1 the bandstand, 2 the
+  // gym, 3 the football field, 4 the arcade).
+  {
+    id: "pip",
+    planet: "welcome",
+    wander: { road: 1, from: 5.5, to: 14, side: -0.45 },
+    name: "Pip",
+    look: "baker",
+    about: "Town baker",
+    lines: [
+      "Morning! Or afternoon. The sun never moves here, so I just " +
+        "bake whenever.",
+      "Today's special is a croissant shaped like a Launch Star. " +
+        "It does not launch. I checked.",
+    ],
+  },
+  {
+    id: "ada",
+    planet: "welcome",
+    wander: { road: 0, from: 9, to: 18, side: 0.45 },
+    name: "Ada",
+    look: "scientist",
+    about: "Tinkerer",
+    lines: [
+      "Careful, everything past here runs on prototypes and hope.",
+      "I taught my toaster version control. Now it won't stop " +
+        "branching.",
+      "Rumor says a bug lives on the far side of the Projects " +
+        "planet. I've been trying to reproduce it for weeks.",
+    ],
+  },
+  {
+    id: "rory",
+    planet: "welcome",
+    wander: { road: 1, from: 11, to: 19, side: 0.45 },
+    name: "Rory",
+    look: "student",
+    about: "Student",
+    lines: [
+      "Midterms, two club meetings and a hackathon this weekend. " +
+        "Sleep is optional, right?",
+      "The Launch Star at the end of this road goes to the " +
+        "Experience planet. Lots of club stuff over there.",
+    ],
+  },
+  {
+    id: "mo",
+    planet: "welcome",
+    wander: { road: 0, from: 5.5, to: 10, side: -0.45 },
+    name: "Mo",
+    look: "elder",
+    about: "Old-timer",
+    lines: [
+      "Back in my day, this planet was half the size. Then it " +
+        "grew. Planets do that.",
+      "Folks say someone sits fishing by the pond on the far side. " +
+        "Never caught a thing, apparently.",
+    ],
+  },
+  {
+    id: "jojo",
+    planet: "welcome",
+    wander: { road: 2, from: 11, to: 16, side: 0.45 },
+    name: "Jojo",
+    look: "skater",
+    about: "Local",
+    lines: [
+      "This end of town is where everyone's hobbies spill out " +
+        "into the street.",
+      "Records, games, a giant dumbbell... Keep going and the " +
+        "Launch Star takes you to the Hobbies planet.",
+    ],
+  },
+  {
+    id: "tempo",
+    planet: "interests",
+    wander: { road: 1, from: 4.5, to: 13, side: 0.45 },
+    name: "Tempo",
+    look: "rocker",
+    about: "Local",
+    lines: [
+      "Shh, listen. You can hear the band all the way down here.",
+      "I'd join them, but I only know one chord. It's a good " +
+        "chord, though.",
+    ],
+  },
+  {
+    id: "rep",
+    planet: "interests",
+    wander: { road: 2, from: 4.5, to: 15, side: -0.45 },
+    name: "Rep",
+    look: "gymgoer",
+    about: "Local",
+    lines: [
+      "I'm not saying I live at the gym. I'm saying my mail goes " +
+        "there.",
+      "Today's leg day. That's why I'm walking like this.",
+    ],
+  },
+  {
+    id: "sunday",
+    planet: "interests",
+    wander: { road: 3, from: 5, to: 18, side: 0.45 },
+    name: "Sunday",
+    look: "fan",
+    about: "Local",
+    lines: [
+      "Is it game day? It's always game day if you believe hard " +
+        "enough.",
+      "Hold on, is that who I think it is on the field?",
+    ],
+  },
+  {
+    id: "combo",
+    planet: "interests",
+    wander: { road: 4, from: 4.5, to: 12, side: -0.45 },
+    name: "Combo",
+    look: "student",
+    about: "Local",
+    lines: [
+      "Just beat my high score. Then my high score beat me.",
+      "The arcade's at the end of this road. Bring snacks.",
+    ],
+  },
+
+  // ---- Off the beaten path ----
+  {
+    id: "gil",
+    secret: true,
+    planet: "welcome",
+    direction: [-0.854, 0.139, -0.502],
+    faces: [-0.85, -0.18, -0.5],
+    name: "Gil",
+    look: "fisher",
+    about: "Fishing",
+    lines: [
+      "Shh, you'll scare the fish. Not that there are any.",
+      "Three years at this pond and I haven't caught a thing. Best " +
+        "hobby I've ever had.",
+      "You walked all the way round here? You're the curious type. " +
+        "Vivek would like you.",
+    ],
+  },
+  {
+    id: "null",
+    secret: true,
+    planet: "projects",
+    direction: [-0.4, -0.75, -0.53],
+    name: "Null",
+    look: "scientist",
+    about: "???",
+    lines: [
+      "Oh! You found me. I'm the one bug Vivek never fixed.",
+      "Don't tell anyone I'm back here. I've been living rent-free " +
+        "in the code since version one.",
+      "Here's a tip for your trouble: press C to see a whole planet " +
+        "at once. Good for finding more of us.",
+    ],
+  },
+  {
+    id: "ollie",
+    secret: true,
+    planet: "experience",
+    direction: [0.55, -0.62, -0.56],
+    name: "Ollie",
+    look: "student",
+    about: "Skipping a meeting",
+    lines: [
+      "Shh! I'm skipping a club meeting back here.",
+      "Don't tell Vivek. Vivek never skips. It's honestly a lot " +
+        "of pressure.",
+    ],
+  },
 ];
 
 
@@ -364,7 +659,24 @@ export function spotOf(npc: Npc) {
     const planet = PLANETS.find((p) => p.id === npc.planet);
     if (!planet) throw new Error(`No planet "${npc.planet}"`);
     if ("direction" in npc) {
-      spot = standFacingView(planet, npc.direction, NPC_BODY.radius);
+      spot = standFacingView(
+        planet,
+        npc.direction,
+        NPC_BODY.radius,
+        npc.faces,
+      );
+    } else if ("wander" in npc) {
+      // Where their walk starts, facing on down the road.
+      const { road, from, to, side } = npc.wander;
+      const path = roadsOn(planet)[road];
+      const start = besideRoad(planet, path, from, side).beside;
+      const ahead = besideRoad(planet, path, to, side).beside;
+      spot = standFacingView(
+        planet,
+        [start.x, start.y, start.z],
+        NPC_BODY.radius,
+        [ahead.x, ahead.y, ahead.z],
+      );
     } else if ("hut" in npc) {
       const home = homeOf(npc.planet, npc.hut, (landmark) =>
         landmark.kind === "hut" && landmark.id === npc.hut,
@@ -400,6 +712,17 @@ export function spotOf(npc: Npc) {
     spots.set(npc.id, spot);
   }
   return spot;
+}
+
+/**
+ * Where people out walking are right now (see Npcs.tsx), by id:
+ * their feet, from their planet's center.
+ */
+export const walkers = new Map<string, Vector3>();
+
+/** Where someone's feet are right now, from their planet's center. */
+export function feetOf(npc: Npc) {
+  return walkers.get(npc.id) ?? spotOf(npc).position;
 }
 
 /** The landmark on `planetId` that someone lives in or by. */

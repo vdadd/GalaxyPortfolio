@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type Camera, type CatmullRomCurve3 } from "three";
-import { NPCS, spotOf } from "../data/npcs";
+import { NPCS, feetOf } from "../data/npcs";
 import { PLANETS, type Planet } from "../data/planets";
 import { player, useTravel } from "../store";
 import { clearSight, solidsFor } from "../utils/collide";
@@ -372,7 +372,7 @@ export function CameraRig() {
     // In a talk, look partway over to their face.
     const them = NPCS.find((n) => n.id === talkedTo.current);
     if (them?.planet === currentPlanetId && talk.current > 0) {
-      face.copy(spotOf(them).position).add(center);
+      face.copy(feetOf(them)).add(center);
       face.addScaledVector(up, FACE);
       aim.lerp(face, talk.current * TALK_LOOK);
     }

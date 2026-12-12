@@ -2,7 +2,8 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Matrix4, Vector3, type Group } from "three";
 import { PLANETS, starsOn, type Planet } from "../data/planets";
-import { NPCS, spotOf } from "../data/npcs";
+import { NPCS, feetOf, walkers } from "../data/npcs";
+import { NPC_BODY } from "../data/solids";
 import { player, useTravel } from "../store";
 import { floorUnder, pushOut, solidsFor } from "../utils/collide";
 import { groundProbe } from "../utils/ground";
@@ -118,6 +119,7 @@ const last = new Vector3();
 const moved = new Vector3();
 const cross = new Vector3();
 const side = new Vector3();
+const away = new Vector3();
 const basis = new Matrix4();
 
 /**
@@ -237,7 +239,7 @@ export function Player() {
     // behind your heading, so it swings round behind you too.
     const npc = NPCS.find((n) => n.id === talkingTo);
     if (npc?.planet === planet.id) {
-      toward.copy(spotOf(npc).position).sub(b.position);
+      toward.copy(feetOf(npc)).sub(b.position);
       flatten(toward, up);
       turnToward(b.heading, toward, up, FACE_THEM * dt);
       turnToward(b.facing, toward, up, FACE_THEM * dt);
@@ -250,6 +252,19 @@ export function Player() {
     // slide along it instead of going through. Squeezed between
     // two, you stay where you were.
     if (!pushOut(solids, b.position, RADIUS)) b.position.copy(last);
+    // People out walking are solid too: step back out of anyone
+    // you walk into.
+    for (const npc of NPCS) {
+      const feet = walkers.get(npc.id);
+      if (npc.planet !== planet.id || !feet) continue;
+      away.subVectors(b.position, feet);
+      away.addScaledVector(up, -away.dot(up));
+      const room = RADIUS + NPC_BODY.radius;
+      const gap = away.length();
+      if (gap < room && gap > 1e-6) {
+        b.position.addScaledVector(away, (room - gap) / gap);
+      }
+    }
     // Bumping into something costs you the speed it stopped.
     moved.subVectors(b.position, last);
     if (dt > 0) b.speed = moved.dot(b.heading) / dt;

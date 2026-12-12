@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshStandardMaterial } from "three";
-import { isHobbyLook, type Look } from "../data/npcs";
+import { isHobbyLook, isTownLook, type Look } from "../data/npcs";
 import type { Activity } from "../data/venues";
 import { pose } from "./activity";
 import { Drumstick, ElectricGuitar } from "./BandGear";
@@ -10,11 +10,16 @@ import { textTexture } from "../utils/textTexture";
 import { HobbyHeadwear, HobbyHeld, HobbyLayer } from "./HobbyOutfits";
 import { paint } from "./landmarks/materials";
 import { RoleHeadwear, RoleHeld, RoleLayer } from "./RoleOutfits";
+import { TownHeadwear, TownHeld, TownLayer } from "./TownOutfits";
 
 /** How someone is feeling right now. Npcs.tsx sets it each frame. */
 export type Mood = {
   hello: number; // 0 to 1: waving at you as you walk up
   talking: boolean;
+  // 0 to 1: how much they're walking (out for a walk in a town),
+  // and how far through their stride they are, in radians.
+  walk?: number;
+  stride?: number;
 };
 
 // Each look's colors. The parts that make a look its own (hats,
@@ -144,6 +149,71 @@ const OUTFITS: Record<Look, Outfit> = {
     pants: "#3a4a6a", // jeans
     shoes: "#1c1c1c",
   }),
+  baker: outfit({
+    skin: "#f0c29b",
+    hair: "#b07a45",
+    shirt: "#f2ece0", // a baker's whites
+    cuffs: "#e2dccf",
+    pants: "#5a5f70",
+    shoes: "#3a2a20",
+  }),
+  scientist: outfit({
+    skin: "#c98b62",
+    hair: "#2a1c14",
+    shirt: "#7fc4d6", // a shirt under the lab coat
+    cuffs: "#f4f4f4",
+    pants: "#3a3f4b",
+    shoes: "#24242a",
+  }),
+  student: outfit({
+    skin: "#e0ac82",
+    hair: "#4a2e1a",
+    shirt: "#2b3f6e", // a navy hoodie
+    cuffs: "#22325a",
+    pants: "#6b7585",
+    shoes: "#f2f2f2",
+  }),
+  elder: outfit({
+    skin: "#d9a07a",
+    hair: "#d8d8d8",
+    shirt: "#8a5a3a", // a cozy cardigan
+    cuffs: "#74492e",
+    pants: "#5a5446",
+    shoes: "#3a2414",
+  }),
+  fisher: outfit({
+    skin: "#a86b45",
+    hair: "#3a2618",
+    shirt: "#5a7a9a", // a chambray shirt
+    cuffs: "#4a6a8a",
+    pants: "#6f6250",
+    shoes: "#4a3a2a", // boots
+  }),
+  frontman: outfit({
+    skin: "#f0c29b",
+    hair: "#e8dcb0", // bleached
+    shirt: "#f4f4f4", // a white tee
+    cuffs: "#26262c", // the jacket's sleeves
+    sleeves: "#26262c",
+    pants: "#1c1c22",
+    shoes: "#1c1c1c",
+  }),
+  quarterback: outfit({
+    skin: "#f0c29b",
+    hair: "#5a3a22",
+    shirt: "#1f3a6e", // a navy jersey
+    cuffs: "#f4f4f4",
+    pants: "#e8e4d8",
+    shoes: "#24242a",
+  }),
+  tennis: outfit({
+    skin: "#f0c29b",
+    hair: "#4a2e1a",
+    shirt: "#f4f4f4", // tennis whites
+    cuffs: "#f4f4f4",
+    pants: "#f4f4f4",
+    shoes: "#f4f4f4",
+  }),
   skater: outfit({
     skin: "#8d5a3b",
     hair: "#2a1c14",
@@ -205,6 +275,14 @@ const WAVING: Record<Look, number> = {
   gymgoer: 1,
   rocker: 1,
   skater: 1,
+  baker: 1,
+  scientist: 1,
+  student: 1,
+  elder: 1,
+  fisher: 1,
+  frontman: 1,
+  quarterback: 1,
+  tennis: 1,
 };
 
 type VillagerProps = {
@@ -260,10 +338,20 @@ export function Villager(props: VillagerProps) {
       }
       return;
     }
-    const { hello, talking } = mood.current;
+    const { hello, talking, walk = 0, stride = 0 } = mood.current;
     // Breathing: the chest rises and falls, just a little.
     if (upper.current) {
       upper.current.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
+    }
+    // Walking: the legs swing, the other arm swings against them,
+    // and the body bobs up at each step.
+    legs.current.forEach((leg, i) => {
+      if (leg) leg.rotation.x = Math.sin(stride + i * Math.PI) * 0.55 * walk;
+    });
+    const other = arms.current[1 - free];
+    if (other) other.rotation.x = Math.sin(stride) * 0.4 * walk;
+    if (root.current) {
+      root.current.position.y = Math.abs(Math.sin(stride)) * 0.05 * walk;
     }
     // Nodding along while they talk.
     if (head.current) {
@@ -276,7 +364,8 @@ export function Villager(props: VillagerProps) {
       const side = SIDES[free];
       const up = hello * (2.3 + Math.sin(t * 9) * 0.35);
       arm.rotation.z = side * (0.22 + up);
-      arm.rotation.x = talking ? -0.5 + Math.sin(t * 3) * 0.25 : 0;
+      const swing = Math.sin(stride + Math.PI) * 0.4 * walk;
+      arm.rotation.x = talking ? -0.5 + Math.sin(t * 3) * 0.25 : swing;
     }
   });
 
@@ -451,6 +540,7 @@ function Headwear({ look, outfit }: HeadwearProps) {
   if (look === "builder") return <HardHat />;
   if (look !== "attendant") {
     if (isHobbyLook(look)) return <HobbyHeadwear look={look} />;
+    if (isTownLook(look)) return <TownHeadwear look={look} />;
     return <RoleHeadwear look={look} />;
   }
   const navy = paint("#2b3a67");
@@ -599,6 +689,7 @@ function Layer({ look }: { look: Look }) {
   if (look === "attendant") return <Vest />;
   if (look === "builder") return <Overalls />;
   if (isHobbyLook(look)) return <HobbyLayer look={look} />;
+  if (isTownLook(look)) return <TownLayer look={look} />;
   return <RoleLayer look={look} />;
 }
 
@@ -607,6 +698,7 @@ function Held({ look }: { look: Look }) {
   if (look === "attendant") return <ParkingSign />;
   if (look === "builder") return <Telescope />;
   if (isHobbyLook(look)) return <HobbyHeld look={look} />;
+  if (isTownLook(look)) return <TownHeld look={look} />;
   return <RoleHeld look={look} />;
 }
 

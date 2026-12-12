@@ -44,7 +44,7 @@ export function decorFor(planet: Planet) {
         reach: ROOM,
       })),
       ...npcs.flatMap((npc) => {
-        if ("venue" in npc) return [];
+        if ("venue" in npc || "wander" in npc) return [];
         const middle =
           "direction" in npc
             ? new Vector3(...npc.direction)

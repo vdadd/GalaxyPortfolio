@@ -72,7 +72,9 @@ export function pathsFor(planet: Planet) {
         : spot(landmark.direction, footprintOf(landmark) * 0.8),
     ),
     ...NPCS.flatMap((npc) =>
-      npc.planet === planet.id && "direction" in npc
+      npc.planet === planet.id &&
+      "direction" in npc &&
+      !npc.secret
         ? [spot(npc.direction, 0.6)]
         : [],
     ),

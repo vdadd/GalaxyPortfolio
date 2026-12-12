@@ -78,9 +78,10 @@ export function solidsFor(planet: Planet) {
     );
     add({ at: [0, 0], ...LAUNCH_PAD }, pad.position, pad.quaternion);
   }
-  // And people stand in the way, too.
+  // And people stand in the way, too. (People out walking move,
+  // so the player keeps clear of them another way.)
   for (const npc of NPCS) {
-    if (npc.planet !== planet.id) continue;
+    if (npc.planet !== planet.id || "wander" in npc) continue;
     const spot = spotOf(npc);
     add({ at: [0, 0], ...NPC_BODY }, spot.position, spot.quaternion);
   }
