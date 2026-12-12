@@ -61,6 +61,11 @@ const DROP = 4;
 // While flying, your body takes the pose of a leap upward (one arm
 // reaching out ahead) at this climbing speed.
 const FLY_POSE = 4;
+// When you press start, you fly in from just behind the camera:
+// this far to its right, below it and back from it.
+const INTRO_SIDE = 2.5;
+const INTRO_DOWN = 2;
+const INTRO_BACK = 3;
 
 type Body = {
   planet: Planet;
@@ -154,9 +159,12 @@ export function Player() {
   const trip = useRef<Trip | null>(null);
   const group = useRef<Group>(null);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const model = group.current;
     if (!model) return;
+    // On the title screen, you aren't here yet.
+    model.visible = useTravel.getState().started;
+    if (!model.visible) return;
     const dt = Math.min(delta, MAX_STEP);
     // Just got to this planet? Fly there: from the Launch Star you
     // left, or at the very start, down from the sky.
@@ -171,9 +179,16 @@ export function Player() {
       const used = leaving && starsOn(leaving.id)[star];
       const from =
         leaving && used ? { planet: leaving, star: used.direction } : null;
+      // The very first flight starts just behind the camera, a bit
+      // below and to the side, so you streak in past it.
+      const behindCamera = leaving
+        ? undefined
+        : new Vector3(INTRO_SIDE, -INTRO_DOWN, INTRO_BACK)
+            .applyQuaternion(camera.quaternion)
+            .add(camera.position);
       trip.current = REDUCE_MOTION
         ? null
-        : planTrip(from, model, planet, position, facing);
+        : planTrip(from, model, planet, position, facing, behindCamera);
       body.current = landing;
       if (!trip.current) useTravel.getState().setFlying(false);
       // Leaving by Launch Star? Tell it which way to send you.

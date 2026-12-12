@@ -240,7 +240,50 @@ html, body, #root {
   transition: opacity 600ms ease-in;
 }
 
-.title-card.leaving { opacity: 0; }
+/* Waiting on the title screen: anywhere you click starts. */
+.title-card.waiting {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Started: the logo zooms up past you and fades. */
+.title-card.leaving {
+  opacity: 0;
+  transition: opacity 700ms ease-in;
+}
+.title-card.leaving h1,
+.title-card.leaving p {
+  transform: scale(1.6) translateY(-12%);
+  transition: transform 800ms cubic-bezier(0.5, 0, 0.9, 0.4);
+}
+.title-card.leaving .title-start { visibility: hidden; }
+
+/* "Press Enter to start", which shows up once the letters have
+   landed, then gently pulses. */
+.title-start {
+  justify-self: center;
+  margin-top: 34px;
+  padding: 8px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(10, 14, 40, 0.45);
+  color: #fff;
+  font: 700 clamp(17px, 2vw, 22px) var(--font-body);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  animation:
+    travel-fade 600ms 1.9s ease-out both,
+    start-pulse 1.6s 2.5s ease-in-out infinite;
+}
+.title-start:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+@keyframes start-pulse {
+  50% { opacity: 0.55; transform: scale(0.96); }
+}
 
 .title-card h1 {
   margin: 0;
@@ -366,6 +409,7 @@ html, body, #root {
 
 @media (prefers-reduced-motion: reduce) {
   .title-letter, .title-glint { animation: none; }
+  .title-start { animation: travel-fade 600ms 0.5s ease-out both; }
 }
 
 /* ---------- A parchment scroll ----------

@@ -17,6 +17,8 @@ type Vec3 = [number, number, number];
 const FLY_SPEED = 30;
 const FLY_MIN = 2;
 const FLY_MAX = 4;
+// The flight in from the title screen is longer, so it gets longer.
+const INTRO_MAX = 6;
 // Leaving, you are pulled up into the star over RISE seconds. Then
 // it winds up for WIND_UP seconds: it spins faster and faster with
 // you in it, and draws back DRAW units, away from the way it will
@@ -202,7 +204,9 @@ function smoothed(path: CatmullRomCurve3) {
  * Plan a flight to planet `to`, landing with your feet at `landAt`
  * (from its center), facing `landFacing`. You start where `model`
  * is: next to the Launch Star at `leaving.star` on `leaving.planet`,
- * or, with nowhere to leave, high in the sky (the intro).
+ * or, with nowhere to leave, high in the sky (the intro). Given
+ * `from`, the intro starts there instead (just behind the camera,
+ * so you fly in past it).
  */
 export function planTrip(
   leaving: { planet: Planet; star: Vec3 } | null,
@@ -210,6 +214,7 @@ export function planTrip(
   to: Planet,
   landAt: Vector3,
   landFacing: Vector3,
+  from?: Vector3,
 ): Trip {
   const endUp = landAt.clone().normalize();
   const end = new Vector3(...to.position)
@@ -242,16 +247,16 @@ export function planTrip(
       .clone()
       .addScaledVector(endUp, SKY_UP)
       .addScaledVector(landFacing, -SKY_BACK);
-    route = routeThrough([sky, into, end]);
+    route = routeThrough(from ? [from, sky, into, end] : [sky, into, end]);
     startUp = endUp.clone();
   }
 
   const length = route.getLength();
-  const lead = leaving ? 0 : LEAD / length;
+  const lead = leaving || from ? 0 : LEAD / length;
   const seconds = (length * (1 - lead)) / FLY_SPEED;
   return {
     route,
-    seconds: Math.min(Math.max(seconds, FLY_MIN), FLY_MAX),
+    seconds: Math.min(Math.max(seconds, FLY_MIN), from ? INTRO_MAX : FLY_MAX),
     rise: leaving ? RISE + WIND_UP : 0,
     lead,
     time: 0,

@@ -24,23 +24,37 @@ const BOTTOM = "GALAXY";
 // numbers, not random ones, so it looks the same every visit.
 const TILTS = [-8, 5, -4, 7, -6, 3, 0, -5, 8, -3, 6, -7, 4, -2];
 
-/** The big bouncy title shown while the camera flies in at the start. */
+// Phones and tablets have no Enter key: they tap instead.
+const TAPS = window.matchMedia("(hover: none)").matches;
+
+/**
+ * The title screen: the big bouncy logo over the galaxy, until you
+ * press Enter (or click, or tap). Then it zooms away and you fly in.
+ */
 export function TitleCard() {
-  const flying = useTravel((s) => s.flying);
-  // Only the first flight gets the title. Once it lands, the title
-  // fades ("leaving"), then goes for good, even if you launch again
-  // before it's gone.
-  const [phase, setPhase] = useState<"in" | "leaving" | "gone">("in");
-  if (!flying && phase === "in") setPhase("leaving");
+  const started = useTravel((s) => s.started);
+  const start = useTravel((s) => s.start);
+  // Once started, the logo zooms off ("leaving"), then goes for good.
+  const [gone, setGone] = useState(false);
+
   useEffect(() => {
-    if (phase !== "leaving") return;
-    const t = setTimeout(() => setPhase("gone"), 700);
-    return () => clearTimeout(t);
-  }, [phase]);
-  if (phase === "gone") return null;
+    if (started) {
+      const t = setTimeout(() => setGone(true), 900);
+      return () => clearTimeout(t);
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && !e.repeat) start();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [started, start]);
+  if (gone) return null;
 
   return (
-    <div className={phase === "in" ? "title-card" : "title-card leaving"}>
+    <div
+      className={started ? "title-card leaving" : "title-card waiting"}
+      onClick={started ? undefined : start}
+    >
       <h1 aria-label={TITLE}>
         <span className="title-row title-top" aria-hidden>
           {TOP.map(([ch, colour, deep], i) => (
@@ -61,6 +75,9 @@ export function TitleCard() {
         </span>
       </h1>
       <p>{SUBTITLE}</p>
+      <button type="button" className="title-start" onClick={start}>
+        {TAPS ? "Tap to start" : "Press Enter to start"}
+      </button>
     </div>
   );
 }

@@ -10,8 +10,12 @@ type TravelState = {
   currentPlanetId: string; // the planet the visitor is on right now
   menuOpen: boolean; // is the "where to?" menu showing
   view: View;
+  // Has the visitor pressed start on the title screen yet?
+  started: boolean;
+  start: () => void;
   // Is the camera flying somewhere right now, or you on a Launch
-  // Star? True at the very start, while you fall in from the sky.
+  // Star? True at the very start: on the title screen, then while
+  // you fly in.
   flying: boolean;
   // The id of the person you are talking to, or null.
   talkingTo: string | null;
@@ -50,6 +54,8 @@ export const useTravel = create<TravelState>()((set) => ({
   currentPlanetId: START_PLANET_ID,
   menuOpen: false,
   view: "follow",
+  started: false,
+  start: () => set({ started: true }),
   flying: true,
   talkingTo: null,
   star: 0,

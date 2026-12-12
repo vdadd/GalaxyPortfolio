@@ -74,6 +74,14 @@ const CHASE = 5;
 const TALK_SWING = 0.8;
 const TALK_LOOK = 0.5;
 const FACE = 1.35;
+// On the title screen, the camera drifts round the first planet,
+// TITLE_FAR from its middle and TITLE_UP above it, turning
+// TITLE_DRIFT radians a second, looking a little above it so the
+// planet sits low under the logo.
+const TITLE_FAR = 92;
+const TITLE_UP = 26;
+const TITLE_DRIFT = 0.035;
+const TITLE_LOOK_UP = 16;
 const Y_UP = new Vector3(0, 1, 0);
 
 // The parts of OrbitControls this file uses. R3F types
@@ -155,6 +163,7 @@ export function CameraRig() {
   const drag = useDragLook();
   const talk = useRef(0); // 0 to 1: how far swung round for a talk
   const talkedTo = useRef<string | null>(null); // who, last time
+  const title = useRef(-0.35); // the title screen's drift, in radians
 
   // A new planet (or the first one, once the controls exist): you
   // fly there, and the camera chases you (see below). No dragging
@@ -188,6 +197,21 @@ export function CameraRig() {
     const { camera } = state;
     const controls = state.controls as unknown as Controls | null;
     if (!controls) return;
+    // The title screen: drift slowly round the first planet.
+    if (!useTravel.getState().started) {
+      title.current += delta * TITLE_DRIFT;
+      const home = PLANETS[0].position;
+      camera.position.set(
+        home[0] + Math.sin(title.current) * TITLE_FAR,
+        home[1] + TITLE_UP,
+        home[2] + Math.cos(title.current) * TITLE_FAR,
+      );
+      camera.up.copy(Y_UP);
+      controls.target.set(home[0], home[1] + TITLE_LOOK_UP, home[2]);
+      camera.lookAt(controls.target);
+      started.current = true; // the flight in starts from here
+      return;
+    }
     const first = !started.current;
     started.current = true;
     // C switches views, but not in the middle of a flight. (Read

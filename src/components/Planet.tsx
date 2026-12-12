@@ -8,7 +8,7 @@ import {
   type Planet as PlanetData,
 } from "../data/planets";
 import { makeTerrainGeometry, seedFrom } from "../utils/terrain";
-import { isCloseUp } from "../store";
+import { isCloseUp, useTravel } from "../store";
 import { Decor } from "./Decor";
 import { LaunchStar } from "./LaunchStar";
 import { Landmarks } from "./Landmarks";
@@ -54,8 +54,10 @@ export function Planet({ data }: { data: PlanetData }) {
     const el = label.current;
     if (!el) return;
     const blocked = SPHERES.some((s) => lineHitsSphere(camera.position, labelPoint, s.center, s.radius));
-    // Close behind you, the labels hide with the far-off planets.
-    const opacity = blocked || isCloseUp() ? "0" : "1";
+    // Close behind you, the labels hide with the far-off planets,
+    // and on the title screen they'd clutter the logo.
+    const hide = blocked || isCloseUp() || !useTravel.getState().started;
+    const opacity = hide ? "0" : "1";
     if (el.style.opacity !== opacity) el.style.opacity = opacity; // only touch the page when it changes
   });
 
