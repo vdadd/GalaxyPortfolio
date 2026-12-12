@@ -198,10 +198,12 @@ html, body, #root {
 
 /* ---------- Fonts ----------
    Luckiest Guy: chunky cartoon capitals, for titles and names.
-   Fredoka: soft and round, for everything people say and read. */
+   Fredoka: soft and round, for buttons, prompts and menus.
+   M PLUS Rounded: heavy and very round, for what people say. */
 :root {
   --font-title: "Luckiest Guy", "Arial Black", sans-serif;
   --font-body: "Fredoka Variable", "Trebuchet MS", sans-serif;
+  --font-talk: "M PLUS Rounded 1c", "Fredoka Variable", sans-serif;
 }
 
 .travel-backdrop,
@@ -458,7 +460,7 @@ html, body, #root {
   padding: 14px 34px 26px;
   transform: translateX(-50%);
   border-radius: 6px;
-  font: 500 19px/1.5 var(--font-body);
+  font: 800 19px/1.5 var(--font-talk);
   cursor: pointer;
   user-select: none;
   animation: speech-in 200ms ease-out;
