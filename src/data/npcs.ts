@@ -129,7 +129,7 @@ export const NPCS: Npc[] = [
     at: [-1.05, 1.7],
     name: "Nova",
     look: "guide",
-    voice: { low: false },
+    voice: { low: false, warm: true },
     about: "About Vivek",
     lines: [
       "Welcome to the galaxy! I'm Nova. This whole place belongs " +
@@ -162,7 +162,7 @@ export const NPCS: Npc[] = [
     direction: [0.84, 0.45, 0.3],
     name: "Parker",
     look: "attendant",
-    voice: { low: true },
+    voice: { low: true, warm: true },
     about: "Smart Parking System",
     lines: [
       "Welcome to the lot! I look after the Smart Parking System, " +
@@ -189,7 +189,7 @@ export const NPCS: Npc[] = [
     direction: [0.45, 0.84, 0.3],
     name: "Rivet",
     look: "builder",
-    voice: { low: true, pitch: 0.85 },
+    voice: { low: true, pitch: 0.85, warm: true },
     about: "GalaxyPortfolio",
     lines: [
       "Hey, you made it! This whole little galaxy is Vivek's " +
@@ -224,7 +224,7 @@ export const NPCS: Npc[] = [
     at: [1.35, 0.5],
     name: "Riff",
     look: "musician",
-    voice: { low: true },
+    voice: { low: true, warm: true },
     about: "Music",
     lines: [
       "Welcome to the bandstand! Vivek has been playing instruments " +
@@ -252,7 +252,7 @@ export const NPCS: Npc[] = [
     at: [-1.4, 0.8],
     name: "Max",
     look: "lifter",
-    voice: { low: true, pitch: 0.85 },
+    voice: { low: true, pitch: 0.85, warm: true },
     about: "Lifting",
     lines: [
       "Hey, welcome to the gym! Vivek has been lifting for about two " +
@@ -274,7 +274,7 @@ export const NPCS: Npc[] = [
     at: [-1, 1.3],
     name: "Blitz",
     look: "fan",
-    voice: { low: false, rate: 1.1 },
+    voice: { low: false, rate: 1.1, warm: true },
     about: "Football",
     lines: [
       "Just in time for kickoff! Grab a seat in the stands.",
@@ -292,7 +292,7 @@ export const NPCS: Npc[] = [
     at: [0.3, 0.6],
     name: "Pixel",
     look: "gamer",
-    voice: { low: false, pitch: 1.1 },
+    voice: { low: false, pitch: 1.1, warm: true },
     about: "Video games",
     lines: [
       "Welcome to the arcade! Vivek's taste in games is all over the " +
@@ -317,7 +317,7 @@ export const NPCS: Npc[] = [
     at: [1.5, 0.7],
     name: "Hex",
     look: "hacker",
-    voice: { low: false, rate: 1.08 },
+    voice: { low: false, rate: 1.08, warm: true },
     about: "HackPSU",
     lines: [
       "Welcome to HackPSU! We run Penn State's largest hackathon, " +
@@ -341,7 +341,7 @@ export const NPCS: Npc[] = [
     at: [1.2, 1.0],
     name: "Atlas",
     look: "delegate",
-    voice: { low: true },
+    voice: { low: true, warm: true },
     about: "CCSG",
     lines: [
       "Welcome to CCSG, the student government council for Penn " +
@@ -360,7 +360,7 @@ export const NPCS: Npc[] = [
     at: [-1.9, -0.3],
     name: "Dink",
     look: "athlete",
-    voice: { low: false },
+    voice: { low: false, warm: true },
     about: "Pickleball Club",
     lines: [
       "Grab a paddle! Welcome to the Behrend Pickleball Club.",
@@ -378,7 +378,7 @@ export const NPCS: Npc[] = [
     at: [-1.3, -1.1],
     name: "Euler",
     look: "tutor",
-    voice: { low: true, rate: 0.95 },
+    voice: { low: true, rate: 0.95, warm: true },
     about: "Teaching Assistant",
     lines: [
       "Hi! Vivek was an Undergraduate Teaching Assistant here, for " +
@@ -395,7 +395,7 @@ export const NPCS: Npc[] = [
     at: [0, -1.5],
     name: "Sage",
     look: "senator",
-    voice: { low: false },
+    voice: { low: false, warm: true },
     about: "Behrend SGA",
     lines: [
       "Welcome to Behrend's Student Government Association!",
@@ -467,7 +467,7 @@ export const NPCS: Npc[] = [
     at: [0, 1.9],
     name: "Roger Federer",
     look: "tennis",
-    voice: { low: true, pitch: 1 },
+    voice: { low: true, pitch: 1, warm: true },
     about: "Special guest",
     lines: [
       "Hello! Roger Federer. I used to play a little tennis.",
@@ -495,7 +495,7 @@ export const NPCS: Npc[] = [
     wander: { road: 1, from: 5.5, to: 14, side: -0.45 },
     name: "Pip",
     look: "baker",
-    voice: { low: false, pitch: 1.15 },
+    voice: { low: false, pitch: 1.15, warm: true },
     about: "Town baker",
     lines: [
       "Morning! Or afternoon. The sun never moves here, so I just " +

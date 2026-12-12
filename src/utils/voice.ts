@@ -7,7 +7,13 @@ import type { Npc } from "../data/npcs";
  * they talk. Anything left out is picked from their id, so no two
  * people sound quite the same.
  */
-export type Voice = { low: boolean; pitch?: number; rate?: number };
+export type Voice = {
+  low: boolean;
+  pitch?: number;
+  rate?: number;
+  // Friendly even when just telling you facts (the hosts are).
+  warm?: boolean;
+};
 
 // The browser's voices with these in their names are lower or
 // higher. (Browsers don't say which is which, so these lists name
@@ -73,9 +79,73 @@ function rateOf(npc: Npc) {
 }
 
 /**
- * Say `text` in `npc`'s voice, cutting off anything already being
- * said. `onWord` hears where each word starts, as the voice gets to
- * it (not every voice tells). Does nothing where the browser can't
+ * How a sentence is meant: browsers can't act, but a voice can go
+ * up or down, speed up or slow down, and get quieter, which goes a
+ * long way.
+ *  - bright: excited, for anything said with "!" or plainly happy
+ *  - warm: friendly, the rest of a line that has something bright in it
+ *  - curious: a question
+ *  - hushed: a secret or a "Shh", quieter and slower
+ *  - low: an apology or a let-down, lower and slower
+ *  - plain: just telling you something
+ */
+export type Mood = "bright" | "warm" | "curious" | "hushed" | "low" | "plain";
+
+// How each mood changes someone's own voice: pitch added, speed
+// multiplied, and how loud (1 is full).
+const DELIVERY: Record<Mood, { pitch: number; rate: number; volume: number }> = {
+  bright: { pitch: 0.2, rate: 1.08, volume: 1 },
+  warm: { pitch: 0.08, rate: 1.03, volume: 1 },
+  curious: { pitch: 0.12, rate: 1, volume: 1 },
+  hushed: { pitch: -0.05, rate: 0.88, volume: 0.55 },
+  low: { pitch: -0.12, rate: 0.9, volume: 0.9 },
+  plain: { pitch: 0, rate: 1, volume: 1 },
+};
+
+const HUSHED = /\b(shh+|psst|don't tell|not naming names|secret|skipping)\b/i;
+const LETDOWN =
+  /\b(sorry|sadly|unfortunately|careful|haven't caught|never caught|pressure|no link)\b/i;
+const HAPPY =
+  /\b(welcome|love|loves|great|favou?rites?|best|fun|good taste|made it|hey|hi|hello|morning|congrat\w*|awesome|amazing|enjoy|boost|proud|excited)\b/i;
+
+/** The mood of one sentence on its own. */
+export function moodOf(sentence: string): Mood {
+  if (HUSHED.test(sentence)) return "hushed";
+  if (LETDOWN.test(sentence)) return "low";
+  if (/!\s*$/.test(sentence)) return "bright";
+  if (/\?\s*$/.test(sentence)) return "curious";
+  if (HAPPY.test(sentence)) return "bright";
+  return "plain";
+}
+
+/**
+ * A line cut into sentences, each with where it starts and how it's
+ * said. A secret makes the whole line quiet, and a happy sentence
+ * (or a `warm` speaker) makes the plain ones friendly too.
+ */
+export function phrasesOf(text: string, warm = false) {
+  const phrases: { text: string; at: number; mood: Mood }[] = [];
+  // A sentence ends at . ! ? or … with a space or the end after it
+  // (so "Three.js" stays whole).
+  const cut = /.+?(?:[.!?…]+["')\]]*(?=\s|$)|$)\s*/g;
+  for (const m of text.matchAll(cut)) {
+    const sentence = m[0].trim();
+    if (sentence) phrases.push({ text: sentence, at: m.index, mood: moodOf(sentence) });
+  }
+  const moods = new Set(phrases.map((p) => p.mood));
+  for (const p of phrases) {
+    if (moods.has("hushed") && p.mood !== "low") p.mood = "hushed";
+    else if ((warm || moods.has("bright")) && p.mood === "plain")
+      p.mood = "warm";
+  }
+  return phrases;
+}
+
+/**
+ * Say `text` in `npc`'s voice, a sentence at a time so each can be
+ * said how it's meant, cutting off anything already being said.
+ * `onWord` hears where each word starts, as the voice gets to it
+ * (not every voice tells). Does nothing where the browser can't
  * speak.
  */
 export function say(
@@ -85,22 +155,29 @@ export function say(
 ) {
   if (!canSpeak) return;
   speechSynthesis.cancel();
-  const line = new SpeechSynthesisUtterance(text);
   const voice = voiceFor(npc.id, npc.voice.low);
-  if (voice) {
-    line.voice = voice;
-    line.lang = voice.lang;
-  }
   // A little higher or lower than the voice's own, to tell people
   // who share a voice apart.
-  line.pitch = npc.voice.pitch ?? 0.9 + hash(npc.id) * 0.25;
-  line.rate = rateOf(npc);
-  if (onWord) {
-    line.onboundary = (e) => {
-      if (e.name === "word") onWord(e.charIndex);
-    };
+  const pitch = npc.voice.pitch ?? 0.9 + hash(npc.id) * 0.25;
+  const rate = rateOf(npc);
+  for (const phrase of phrasesOf(text, npc.voice.warm)) {
+    const how = DELIVERY[phrase.mood];
+    const line = new SpeechSynthesisUtterance(phrase.text);
+    if (voice) {
+      line.voice = voice;
+      line.lang = voice.lang;
+    }
+    line.pitch = Math.min(Math.max(pitch + how.pitch, 0.1), 2);
+    line.rate = rate * how.rate;
+    line.volume = how.volume;
+    if (onWord) {
+      line.onstart = () => onWord(phrase.at);
+      line.onboundary = (e) => {
+        if (e.name === "word") onWord(phrase.at + e.charIndex);
+      };
+    }
+    speechSynthesis.speak(line);
   }
-  speechSynthesis.speak(line);
 }
 
 /** Stop talking. */
