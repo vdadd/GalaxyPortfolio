@@ -11,6 +11,7 @@ import { Clouds } from "./components/Clouds";
 import { Player } from "./components/Player";
 import { Dialogue } from "./components/Dialogue";
 import { TitleCard } from "./components/TitleCard";
+import { VoiceToggle } from "./components/VoiceToggle";
 
 export default function App() {
   // A white cover over the whole screen, labels included, that fades
@@ -47,6 +48,7 @@ export default function App() {
       <TravelMenu />
       <Dialogue />
       <TitleCard />
+      <VoiceToggle />
     </>
   );
 }

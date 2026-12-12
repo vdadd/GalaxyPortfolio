@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LINK_KEYS, NPCS, type Npc } from "../data/npcs";
 import { useTravel } from "../store";
+import { hush, lettersPerSecond, say, speaks } from "../utils/voice";
 import { Paper } from "./Paper";
 
 /** What the person you're talking to says, a box at a time. */
@@ -15,13 +16,27 @@ export function Dialogue() {
 
 type SpeechProps = { npc: Npc; onDone: () => void };
 
-// How fast a line types itself out, in letters per second.
+// How fast a line types itself out, in letters per second, when
+// nobody reads it aloud. Read aloud, it types about as fast as
+// they talk.
 const LETTERS_PER_SECOND = 45;
 
 function Speech({ npc, onDone }: SpeechProps) {
   const [line, setLine] = useState(0);
   const text = npc.lines[line];
-  const [shown, finish] = useTyped(text);
+  const muted = useTravel((s) => s.muted);
+  const voiced = !muted && speaks();
+  const speed = voiced ? lettersPerSecond(npc) : LETTERS_PER_SECOND;
+  const [shown, finish, reach] = useTyped(text, speed);
+
+  // Each line is read aloud as it types. Where the voice says
+  // where it's got to, the typing keeps up with it. A new line, or
+  // closing the box, cuts it off.
+  useEffect(() => {
+    if (!voiced) return;
+    say(npc, text, reach);
+    return hush;
+  }, [npc, text, voiced, reach]);
   const typing = shown < text.length;
   const last = line === npc.lines.length - 1;
   // While it's still typing, E or a click fills in the rest of the
@@ -92,12 +107,23 @@ function Speech({ npc, onDone }: SpeechProps) {
 }
 
 /**
- * How many letters of `text` are showing: it counts up from 0, and
- * starts again whenever the text changes. `finish` shows them all.
- * (This is also where a voice could start speaking the line later.)
+ * How many letters of `text` are showing: it counts up from 0,
+ * `speed` letters a second, and starts again whenever the text
+ * changes. `finish` shows them all; `reach` shows at least the
+ * first `at`.
  */
-function useTyped(text: string): [number, () => void] {
+function useTyped(
+  text: string,
+  speed: number,
+): [number, () => void, (at: number) => void] {
   const [typed, setTyped] = useState({ text, count: 0 });
+  const reach = useCallback(
+    (at: number) =>
+      setTyped((t) =>
+        t.text === text && t.count < at ? { text, count: at } : t,
+      ),
+    [text],
+  );
   // A new line: start again from nothing, during this render.
   const count = typed.text === text ? typed.count : 0;
   if (typed.text !== text) setTyped({ text, count: 0 });
@@ -106,10 +132,10 @@ function useTyped(text: string): [number, () => void] {
     if (count >= text.length) return;
     const t = setTimeout(
       () => setTyped({ text, count: count + 1 }),
-      1000 / LETTERS_PER_SECOND,
+      1000 / speed,
     );
     return () => clearTimeout(t);
-  }, [text, count]);
+  }, [text, count, speed]);
 
-  return [count, () => setTyped({ text, count: text.length })];
+  return [count, () => setTyped({ text, count: text.length }), reach];
 }

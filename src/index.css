@@ -452,3 +452,42 @@ html, body, #root {
   font: 400 18px/1 var(--font-title);
   letter-spacing: 0.05em;
 }
+
+/* ---------- The voices button ----------
+   A little cream tab in the top right corner. */
+.voice-toggle {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border: 2px solid #8a6a3a;
+  border-radius: 12px;
+  background: #f3e6c4;
+  color: #2a1d10;
+  font: 600 15px var(--font-body);
+  box-shadow: 0 3px 0 #8a6a3a;
+  cursor: pointer;
+}
+.voice-toggle:hover {
+  background: #fbf1d6;
+}
+.voice-toggle:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a6a3a;
+}
+.voice-toggle:focus-visible {
+  outline: 3px solid #7a1c22;
+  outline-offset: 2px;
+}
+.voice-toggle .prompt-key {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  background: #fff8e6;
+  color: #2a1d10;
+  box-shadow: 0 2px 0 #8a6a3a;
+}

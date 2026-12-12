@@ -19,6 +19,9 @@ type TravelState = {
   // in planets.ts): the one you leave from.
   star: number;
   pickStar: (star: number) => void;
+  // Are the people's voices off? Remembered between visits.
+  muted: boolean;
+  toggleMute: () => void;
   openMenu: () => void;
   closeMenu: () => void;
   travelTo: (id: string) => void;
@@ -27,6 +30,17 @@ type TravelState = {
   talk: (id: string) => void;
   stopTalking: () => void;
 };
+
+const MUTED_KEY = "voices-muted";
+
+/** Did this visitor turn the voices off last time? */
+function readMuted() {
+  try {
+    return localStorage.getItem(MUTED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 // create<T>()(...) has an extra () so TypeScript can infer the rest
 // of the types. useTravel is a hook: components call
@@ -40,6 +54,17 @@ export const useTravel = create<TravelState>()((set) => ({
   talkingTo: null,
   star: 0,
   pickStar: (star) => set({ star }),
+  muted: readMuted(),
+  toggleMute: () =>
+    set((s) => {
+      const muted = !s.muted;
+      try {
+        localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
+      } catch {
+        // Storage can be off (private browsing): just don't remember.
+      }
+      return { muted };
+    }),
   openMenu: () => set({ menuOpen: true }),
   closeMenu: () => set({ menuOpen: false }),
   travelTo: (id) =>

@@ -8,6 +8,7 @@ import {
 } from "./landmarks";
 import { PLANETS } from "./planets";
 import { NPC_BODY } from "./solids";
+import type { Voice } from "../utils/voice";
 import { besideRoad, roadsOn } from "./town";
 import { VENUES, type VenueId } from "./venues";
 
@@ -82,6 +83,7 @@ export type Npc = {
   planet: string; // the id of the planet they stand on
   name: string;
   look: Look;
+  voice: Voice; // how they sound, read aloud (see voice.ts)
   about: string; // what they tell you about, under their name
   lines: string[];
   // Pages to open, if any: 1 opens the first, 2 the second, and
@@ -127,6 +129,7 @@ export const NPCS: Npc[] = [
     at: [-1.05, 1.7],
     name: "Nova",
     look: "guide",
+    voice: { low: false },
     about: "About Vivek",
     lines: [
       "Welcome to the galaxy! I'm Nova. This whole place belongs " +
@@ -159,6 +162,7 @@ export const NPCS: Npc[] = [
     direction: [0.84, 0.45, 0.3],
     name: "Parker",
     look: "attendant",
+    voice: { low: true },
     about: "Smart Parking System",
     lines: [
       "Welcome to the lot! I look after the Smart Parking System, " +
@@ -185,6 +189,7 @@ export const NPCS: Npc[] = [
     direction: [0.45, 0.84, 0.3],
     name: "Rivet",
     look: "builder",
+    voice: { low: true, pitch: 0.85 },
     about: "GalaxyPortfolio",
     lines: [
       "Hey, you made it! This whole little galaxy is Vivek's " +
@@ -219,6 +224,7 @@ export const NPCS: Npc[] = [
     at: [1.35, 0.5],
     name: "Riff",
     look: "musician",
+    voice: { low: true },
     about: "Music",
     lines: [
       "Welcome to the bandstand! Vivek has been playing instruments " +
@@ -246,6 +252,7 @@ export const NPCS: Npc[] = [
     at: [-1.4, 0.8],
     name: "Max",
     look: "lifter",
+    voice: { low: true, pitch: 0.85 },
     about: "Lifting",
     lines: [
       "Hey, welcome to the gym! Vivek has been lifting for about two " +
@@ -267,6 +274,7 @@ export const NPCS: Npc[] = [
     at: [-1, 1.3],
     name: "Blitz",
     look: "fan",
+    voice: { low: false, rate: 1.1 },
     about: "Football",
     lines: [
       "Just in time for kickoff! Grab a seat in the stands.",
@@ -284,6 +292,7 @@ export const NPCS: Npc[] = [
     at: [0.3, 0.6],
     name: "Pixel",
     look: "gamer",
+    voice: { low: false, pitch: 1.1 },
     about: "Video games",
     lines: [
       "Welcome to the arcade! Vivek's taste in games is all over the " +
@@ -308,6 +317,7 @@ export const NPCS: Npc[] = [
     at: [1.5, 0.7],
     name: "Hex",
     look: "hacker",
+    voice: { low: false, rate: 1.08 },
     about: "HackPSU",
     lines: [
       "Welcome to HackPSU! We run Penn State's largest hackathon, " +
@@ -331,6 +341,7 @@ export const NPCS: Npc[] = [
     at: [1.2, 1.0],
     name: "Atlas",
     look: "delegate",
+    voice: { low: true },
     about: "CCSG",
     lines: [
       "Welcome to CCSG, the student government council for Penn " +
@@ -349,6 +360,7 @@ export const NPCS: Npc[] = [
     at: [-1.9, -0.3],
     name: "Dink",
     look: "athlete",
+    voice: { low: false },
     about: "Pickleball Club",
     lines: [
       "Grab a paddle! Welcome to the Behrend Pickleball Club.",
@@ -366,6 +378,7 @@ export const NPCS: Npc[] = [
     at: [-1.3, -1.1],
     name: "Euler",
     look: "tutor",
+    voice: { low: true, rate: 0.95 },
     about: "Teaching Assistant",
     lines: [
       "Hi! Vivek was an Undergraduate Teaching Assistant here, for " +
@@ -382,6 +395,7 @@ export const NPCS: Npc[] = [
     at: [0, -1.5],
     name: "Sage",
     look: "senator",
+    voice: { low: false },
     about: "Behrend SGA",
     lines: [
       "Welcome to Behrend's Student Government Association!",
@@ -400,6 +414,7 @@ export const NPCS: Npc[] = [
     at: [-0.35, -0.05],
     name: "Jesse Rutherford",
     look: "frontman",
+    voice: { low: true, pitch: 0.95, rate: 0.95 },
     about: "Special guest",
     lines: [
       "Oh, hey. I'm Jesse Rutherford. I sing in The Neighbourhood.",
@@ -427,6 +442,7 @@ export const NPCS: Npc[] = [
     at: [0.2, 1.5],
     name: "Aaron Rodgers",
     look: "quarterback",
+    voice: { low: true, pitch: 0.9 },
     about: "Special guest",
     lines: [
       "Aaron Rodgers, quarterback. Mind if I warm up here?",
@@ -451,6 +467,7 @@ export const NPCS: Npc[] = [
     at: [0, 1.9],
     name: "Roger Federer",
     look: "tennis",
+    voice: { low: true, pitch: 1 },
     about: "Special guest",
     lines: [
       "Hello! Roger Federer. I used to play a little tennis.",
@@ -478,6 +495,7 @@ export const NPCS: Npc[] = [
     wander: { road: 1, from: 5.5, to: 14, side: -0.45 },
     name: "Pip",
     look: "baker",
+    voice: { low: false, pitch: 1.15 },
     about: "Town baker",
     lines: [
       "Morning! Or afternoon. The sun never moves here, so I just " +
@@ -492,6 +510,7 @@ export const NPCS: Npc[] = [
     wander: { road: 0, from: 9, to: 18, side: 0.45 },
     name: "Ada",
     look: "scientist",
+    voice: { low: false, rate: 1.1 },
     about: "Tinkerer",
     lines: [
       "Careful, everything past here runs on prototypes and hope.",
@@ -507,6 +526,7 @@ export const NPCS: Npc[] = [
     wander: { road: 1, from: 11, to: 19, side: 0.45 },
     name: "Rory",
     look: "student",
+    voice: { low: true, rate: 1.1 },
     about: "Student",
     lines: [
       "Midterms, two club meetings and a hackathon this weekend. " +
@@ -521,6 +541,7 @@ export const NPCS: Npc[] = [
     wander: { road: 0, from: 5.5, to: 10, side: -0.45 },
     name: "Mo",
     look: "elder",
+    voice: { low: true, pitch: 0.75, rate: 0.85 },
     about: "Old-timer",
     lines: [
       "Back in my day, this planet was half the size. Then it " +
@@ -535,6 +556,7 @@ export const NPCS: Npc[] = [
     wander: { road: 2, from: 11, to: 16, side: 0.45 },
     name: "Jojo",
     look: "skater",
+    voice: { low: false, rate: 1.12 },
     about: "Local",
     lines: [
       "This end of town is where everyone's hobbies spill out " +
@@ -549,6 +571,7 @@ export const NPCS: Npc[] = [
     wander: { road: 1, from: 4.5, to: 13, side: 0.45 },
     name: "Tempo",
     look: "rocker",
+    voice: { low: true, rate: 0.95 },
     about: "Local",
     lines: [
       "Shh, listen. You can hear the band all the way down here.",
@@ -562,6 +585,7 @@ export const NPCS: Npc[] = [
     wander: { road: 2, from: 4.5, to: 15, side: -0.45 },
     name: "Rep",
     look: "gymgoer",
+    voice: { low: true, pitch: 0.8 },
     about: "Local",
     lines: [
       "I'm not saying I live at the gym. I'm saying my mail goes " +
@@ -575,6 +599,7 @@ export const NPCS: Npc[] = [
     wander: { road: 3, from: 5, to: 18, side: 0.45 },
     name: "Sunday",
     look: "fan",
+    voice: { low: false, rate: 1.12 },
     about: "Local",
     lines: [
       "Is it game day? It's always game day if you believe hard " +
@@ -588,6 +613,7 @@ export const NPCS: Npc[] = [
     wander: { road: 4, from: 4.5, to: 12, side: -0.45 },
     name: "Combo",
     look: "student",
+    voice: { low: true, pitch: 1.1 },
     about: "Local",
     lines: [
       "Just beat my high score. Then my high score beat me.",
@@ -604,6 +630,7 @@ export const NPCS: Npc[] = [
     faces: [-0.85, -0.18, -0.5],
     name: "Gil",
     look: "fisher",
+    voice: { low: true, pitch: 0.85, rate: 0.85 },
     about: "Fishing",
     lines: [
       "Shh, you'll scare the fish. Not that there are any.",
@@ -620,6 +647,7 @@ export const NPCS: Npc[] = [
     direction: [-0.4, -0.75, -0.53],
     name: "Null",
     look: "scientist",
+    voice: { low: false, pitch: 1.45, rate: 1.05 },
     about: "???",
     lines: [
       "Oh! You found me. I'm the one bug Vivek never fixed.",
@@ -636,6 +664,7 @@ export const NPCS: Npc[] = [
     direction: [0.55, -0.62, -0.56],
     name: "Ollie",
     look: "student",
+    voice: { low: true, pitch: 1.05, rate: 0.92 },
     about: "Skipping a meeting",
     lines: [
       "Shh! I'm skipping a club meeting back here.",
