@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { PLANETS } from "../data/planets";
 import { useTravel } from "../store";
+import { Paper } from "./Paper";
 
 export function TravelMenu() {
   const menuOpen = useTravel((s) => s.menuOpen);
@@ -43,6 +44,7 @@ export function TravelMenu() {
         aria-labelledby="travel-title"
         onClick={(e) => e.stopPropagation()}
       >
+        <Paper />
         <h2 id="travel-title">
           Where to?
           <span className="speech-about">

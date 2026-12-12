@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { LINK_KEYS, NPCS, type Npc } from "../data/npcs";
 import { useTravel } from "../store";
+import { Paper } from "./Paper";
 
 /** What the person you're talking to says, a box at a time. */
 export function Dialogue() {
@@ -56,6 +57,7 @@ function Speech({ npc, onDone }: SpeechProps) {
       aria-live="polite"
       onClick={next}
     >
+      <Paper />
       <div className="speech-name">
         {npc.name}
         <span className="speech-about">{npc.about}</span>

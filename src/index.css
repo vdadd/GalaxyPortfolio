@@ -283,6 +283,61 @@ html, body, #root {
   --ink: #2a1d10;
   --wine: #7a1c22;
   --gold: #d9b048;
+  /* The torn outline every layer of the paper is cut to: points
+     round the edge, each nudged in a few pixels. */
+  --torn: polygon(
+    0.0% 3px, 3.85% 6px, 7.69% 4px, 11.54% 6px,
+    15.38% 6px, 19.23% 3px, 23.08% 3px, 26.92% 4px,
+    30.77% 6px, 34.62% 4px, 38.46% 1px, 42.31% 1px,
+    46.15% 6px, 50.0% 4px, 53.85% 3px, 57.69% 5px,
+    61.54% 4px, 65.38% 6px, 69.23% 1px, 73.08% 0px,
+    76.92% 3px, 80.77% 2px, 84.62% 1px, 88.46% 0px,
+    92.31% 4px, 96.15% 6px, 100.0% 5px, calc(100% - 5px) 10.0%,
+    100% 20.0%, calc(100% - 4px) 30.0%, calc(100% - 3px) 40.0%, calc(100% - 3px) 50.0%,
+    calc(100% - 5px) 60.0%, calc(100% - 5px) 70.0%, calc(100% - 4px) 80.0%, calc(100% - 5px) 90.0%,
+    100.0% calc(100% - 1px), 96.15% calc(100% - 4px), 92.31% 100%, 88.46% calc(100% - 6px),
+    84.62% calc(100% - 4px), 80.77% 100%, 76.92% 100%, 73.08% 100%,
+    69.23% calc(100% - 1px), 65.38% calc(100% - 1px), 61.54% calc(100% - 4px), 57.69% 100%,
+    53.85% calc(100% - 6px), 50.0% calc(100% - 3px), 46.15% calc(100% - 2px), 42.31% calc(100% - 3px),
+    38.46% calc(100% - 4px), 34.62% calc(100% - 6px), 30.77% calc(100% - 1px), 26.92% calc(100% - 4px),
+    23.08% calc(100% - 1px), 19.23% calc(100% - 5px), 15.38% calc(100% - 2px), 11.54% calc(100% - 3px),
+    7.69% 100%, 3.85% calc(100% - 5px), 0.0% 100%, 3px 90.0%,
+    5px 80.0%, 2px 70.0%, 3px 60.0%, 4px 50.0%,
+    6px 40.0%, 0px 30.0%, 5px 20.0%, 2px 10.0%
+  );
+  isolation: isolate; /* the paper (z-index -1) stays behind the words */
+  color: var(--ink);
+}
+
+/* The paper itself, behind the words: the red strip, a brown rim,
+   then the parchment, each cut to the torn outline. A dark line and
+   a soft shadow follow the cut edge. */
+.paper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter:
+    drop-shadow(0 0 1px #3b0d10)
+    drop-shadow(0 0 0.5px #3b0d10)
+    drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+}
+
+.paper > div {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--torn);
+}
+
+.paper-back {
+  background: var(--wine);
+  transform: translate(7px, 7px);
+}
+
+.paper-rim { background: #8a6a3a; }
+
+.paper > .paper-face {
+  inset: 2px;
   /* Parchment: a fine speckled grain, faint fibers running across,
      big soft stains, a few lighter patches, and a base colour. */
   background:
@@ -292,16 +347,10 @@ html, body, #root {
     radial-gradient(circle at 18% 30%, rgba(255, 245, 215, 0.5), transparent 40%),
     radial-gradient(circle at 85% 25%, rgba(255, 240, 200, 0.35), transparent 35%),
     var(--paper);
-  border: 2px solid #8a6a3a;
-  /* The red strip, then a dark outline round it all, then a shadow. */
+  /* The edges darkened, as if aged and a little scorched. */
   box-shadow:
-    /* The edges darkened, as if aged and a little scorched. */
     inset 0 0 6px rgba(90, 55, 20, 0.45),
-    inset 0 0 34px rgba(120, 75, 30, 0.45),
-    7px 7px 0 var(--wine),
-    7px 7px 0 2px #3b0d10,
-    0 10px 30px rgba(0, 0, 0, 0.4);
-  color: var(--ink);
+    inset 0 0 34px rgba(120, 75, 30, 0.45);
 }
 
 .speech {
