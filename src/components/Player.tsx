@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Matrix4, Quaternion, Vector3, type Group } from "three";
+import { Matrix4, Vector3, type Group } from "three";
 import { PLANETS, starsOn, type Planet } from "../data/planets";
 import { NPCS, feetOf, walkers } from "../data/npcs";
 import { NPC_BODY } from "../data/solids";
@@ -25,6 +25,8 @@ import { landingOn, standFacingView } from "../utils/placement";
 import { Character } from "./Character";
 import { Trail } from "./Trail";
 import { LandingDust } from "./LandingDust";
+import { SprintDust } from "./SprintDust";
+import { dustBurst } from "../utils/dust";
 import { thud } from "../utils/sfx";
 
 // How far out from your middle you reach, for bumping into things.
@@ -49,6 +51,14 @@ const FACE = 10;
 const FACE_THEM = 4;
 
 const JUMP = 7.5; // how fast you leave the ground, units per second
+// Jump while running flat out (faster than LONG_FROM) and it's a
+// long jump: low and far, flung forward at LONG_SPEED and up at
+// LONG_UP, with gravity eased to LONG_FLOAT of usual. In the air
+// you keep that speed.
+const LONG_FROM = 6.5;
+const LONG_SPEED = 14;
+const LONG_UP = 6.2;
+const LONG_FLOAT = 0.8;
 const GRAVITY = 20; // how much faster you fall each second
 // Walking downhill, the ground drops away a little every frame.
 // Within this many units of it you stay on it, instead of falling
@@ -59,7 +69,7 @@ const SNAP = 0.35;
 const MAX_STEP = 0.05;
 // A Launch Star flight sets you down this far above the ground, to
 // fall the rest of the way and land.
-const DROP = 4;
+const DROP = 0.3;
 // While flying, your body takes the pose of a leap upward (one arm
 // reaching out ahead) at this climbing speed.
 const FLY_POSE = 4;
@@ -68,15 +78,12 @@ const FLY_POSE = 4;
 const INTRO_SIDE = 2.5;
 const INTRO_DOWN = 2;
 const INTRO_BACK = 3;
-// Coming in to a planet: at the end of the flight you pop up at POP
-// units a second and do a front flip, spinning round your middle
-// (FLIP_MIDDLE up from your feet) over FLIP_SHARE of your time in
-// the air. Then you come down HARD_FALL times as hard as usual, and
-// land with a thud: you squash and spring back over SQUASH_TIME
-// seconds.
-const POP = 6;
-const FLIP_MIDDLE = 0.75;
-const FLIP_SHARE = 0.75;
+// Coming in to a planet, the flight flips you onto your feet just
+// above the ground (see flyTrip), and you come down the rest of the
+// way at SLAM units a second, falling HARD_FALL times as hard as
+// usual, and land with a thud: you squash and spring back over
+// SQUASH_TIME seconds.
+const SLAM = 9;
 const HARD_FALL = 1.8;
 const SQUASH_TIME = 0.5;
 
@@ -91,11 +98,9 @@ type Body = {
   turning: number; // radians per second, above 0 to the left
   climb: number; // speed straight up (+) or down (-)
   onGround: boolean;
-  // Coming in to land: seconds into the flip and how long it takes
-  // (null once it's done), and whether the landing will thud.
-  flip: number | null;
-  flipFor: number;
+  // Coming in to land: will the landing thud?
   coming: boolean;
+  long: boolean; // in a long jump
 };
 
 /**
@@ -116,9 +121,8 @@ function arrive(planet: Planet, from: string | null): Body {
     turning: 0,
     climb: 0,
     onGround: false,
-    flip: null,
-    flipFor: 0,
     coming: false,
+    long: false,
   };
 }
 
@@ -147,14 +151,7 @@ const cross = new Vector3();
 const side = new Vector3();
 const away = new Vector3();
 const basis = new Matrix4();
-const flip = new Quaternion();
-const tipped = new Vector3();
 
-/** 0 to 1, slow at the ends and fast in the middle. */
-function smoothstep(x: number) {
-  const t = Math.min(Math.max(x, 0), 1);
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * Turn `v` around `up`, toward `to`, by at most `most` radians.
@@ -243,18 +240,13 @@ export function Player() {
     }
     const b = body.current;
     if (t) {
-      // Arrived, DROP units up. Pop up into a front flip, then fall
-      // the rest of the way, and land with a thud.
+      // Arrived, out of the flip and on your feet, DROP units up.
+      // Slam down the rest of the way, and land with a thud.
       trip.current = null;
       player.route = null;
       useTravel.getState().setFlying(false);
-      if (b && !REDUCE_MOTION) {
-        b.climb = POP;
-        // Time in the air, rising POP and falling DROP below where
-        // you started: you're upright again before you land.
-        const air = (POP + Math.sqrt(POP * POP + 2 * GRAVITY * DROP)) / GRAVITY;
-        b.flip = 0;
-        b.flipFor = air * FLIP_SHARE;
+      if (b) {
+        b.climb = -SLAM;
         b.coming = true;
       }
     }
@@ -271,7 +263,10 @@ export function Player() {
     const faster = Math.abs(want) > Math.abs(b.speed);
     const rate = sameWay && faster ? SPEED_UP : SLOW_DOWN;
     const grip = b.onGround ? 1 : AIR_GRIP;
-    b.speed = approach(b.speed, want, rate * grip * dt);
+    // A long jump keeps its speed unless you pull back.
+    if (!(b.long && ahead >= 0)) {
+      b.speed = approach(b.speed, want, rate * grip * dt);
+    }
 
     // A and D turn you left and right, easing in and out of it.
     const across = playing ? keyAxis("left", "right") : 0;
@@ -327,13 +322,17 @@ export function Player() {
     // up instead of making you jump by itself after you land.
     const jump = wasPressed("jump");
     if (jump && playing && b.onGround) {
-      b.climb = JUMP;
+      const flatOut = isHeld("run") && b.speed > LONG_FROM;
+      b.long = flatOut && !REDUCE_MOTION;
+      b.climb = b.long ? LONG_UP : JUMP;
+      if (b.long) b.speed = LONG_SPEED;
       b.onGround = false;
     }
     // Gravity pulls toward the planet's center, wherever you are.
     // Out of a flip, coming in to land, it pulls you down harder.
-    const slam = b.coming && b.flip === null && b.climb < 0;
-    b.climb -= GRAVITY * (slam ? HARD_FALL : 1) * dt;
+    const slam = b.coming && b.climb < 0;
+    const pull = slam ? HARD_FALL : b.long ? LONG_FLOAT : 1;
+    b.climb -= GRAVITY * pull * dt;
 
     // Walking moved you, so "up" points a little differently now.
     up.copy(b.position).normalize();
@@ -346,10 +345,14 @@ export function Player() {
       height = ground;
       b.climb = 0;
       b.onGround = true;
+      if (b.long) {
+        // Touchdown: a skid of dirt.
+        b.long = false;
+        dustBurst(14);
+      }
       if (b.coming) {
         // Thud.
         b.coming = false;
-        b.flip = null;
         player.thudAt = performance.now() / 1000;
         thud();
       }
@@ -366,19 +369,6 @@ export function Player() {
     side.crossVectors(up, b.facing);
     basis.makeBasis(side, up, b.facing);
     model.quaternion.setFromRotationMatrix(basis);
-    // Mid-flip: turn head over heels round your side, about your
-    // middle rather than your feet.
-    if (b.flip !== null) {
-      b.flip = Math.min(b.flip + dt, b.flipFor);
-      const angle = 2 * Math.PI * smoothstep(b.flip / b.flipFor);
-      flip.setFromAxisAngle(side.normalize(), angle);
-      model.quaternion.premultiply(flip);
-      tipped.copy(up).applyQuaternion(flip);
-      model.position
-        .addScaledVector(up, FLIP_MIDDLE)
-        .addScaledVector(tipped, -FLIP_MIDDLE);
-      if (b.flip >= b.flipFor) b.flip = null;
-    }
     // Just landed with a thud: squash down and spread out, then
     // spring back up, wobbling a little.
     const since = performance.now() / 1000 - player.thudAt;
@@ -398,6 +388,7 @@ export function Player() {
     player.turning = b.turning;
     player.climb = b.climb;
     player.onGround = b.onGround;
+    player.long = b.long;
   });
 
   return (
@@ -407,6 +398,7 @@ export function Player() {
       </group>
       <Trail />
       <LandingDust />
+      <SprintDust planet={planet} />
     </>
   );
 }

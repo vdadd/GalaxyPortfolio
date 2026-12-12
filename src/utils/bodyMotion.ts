@@ -8,6 +8,8 @@ const RUN_SPEED = 8; // the speed where the run looks its fullest
 // steps at speed: the cadence grows slower than the speed does.
 const CADENCE = 4.4;
 const ARMS_DOWN = 0.22; // how far the arms hang out from the body
+const LONG_TIP = 1.15; // how far you tip forward in a long jump
+const LONG_MIDDLE = 0.6; // and round what height
 
 /** Keep `x` between 0 and 1. */
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
@@ -45,12 +47,18 @@ export function useBodyMotion() {
     wasOnGround: true,
     squash: 0, // + is squashed down, - is stretched tall
     squashSpeed: 0,
+    long: 0, // 0 to 1: how far into the long jump pose
   });
 
   useFrame(({ clock }, delta) => {
     const s = state.current;
     const dt = Math.min(delta, 0.05);
     const { speed, turning, climb, onGround } = player;
+    // A long jump: stretched out flat, arms reaching ahead, legs
+    // trailing, like diving for a ball. Tips you over round your
+    // middle (LONG_MIDDLE up), not your feet.
+    s.long = ease(s.long, player.long ? 1 : 0, player.long ? 14 : 18, dt);
+    const tip = s.long * LONG_TIP;
     const pace = clamp01(Math.abs(speed) / RUN_SPEED); // 0 to 1
     const running = clamp01(pace * 2 - 1); // from half speed up
 
@@ -82,7 +90,10 @@ export function useBodyMotion() {
     if (all) {
       const lift = 0.04 + 0.05 * running;
       all.position.y = bounce * pace * lift * ground;
-      all.rotation.x = s.lean + 0.1 * s.air;
+      all.rotation.x = s.lean + 0.1 * s.air + tip;
+      // Keep your middle where it was as you tip.
+      all.position.y += LONG_MIDDLE * (1 - Math.cos(tip));
+      all.position.z = -LONG_MIDDLE * Math.sin(tip);
       // Tip into a turn, like on a bike. Above 0 is a left turn,
       // which tips the top of you toward +x, your left.
       all.rotation.z = -turning * 0.08 * pace;
@@ -116,7 +127,7 @@ export function useBodyMotion() {
       const walk = -side * swing * (0.55 + 0.35 * running);
       // In the air: left knee up front, right leg trailing.
       const tuck = side > 0 ? -0.7 : 0.35;
-      leg.rotation.x = mix(walk, tuck, s.air);
+      leg.rotation.x = mix(mix(walk, tuck, s.air), 0.25 + side * 0.08, s.long);
     });
     [rightArm, leftArm].forEach((part, i) => {
       const arm = part.current;
@@ -131,8 +142,8 @@ export function useBodyMotion() {
       const jump = side < 0 ? -2.5 : 0.5;
       const flight = mix(-0.4, jump, rising);
       const spread = mix(1.1, 0.35, rising);
-      arm.rotation.x = mix(walk, flight, s.air);
-      arm.rotation.z = side * mix(out, spread, s.air);
+      arm.rotation.x = mix(mix(walk, flight, s.air), -2.9, s.long);
+      arm.rotation.z = side * mix(mix(out, spread, s.air), 0.22, s.long);
     });
 
     s.lastSpeed = speed;

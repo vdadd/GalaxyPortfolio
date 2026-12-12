@@ -53,10 +53,19 @@ const SMOOTHING = 40;
 const SKY_UP = 45;
 const SKY_BACK = 30;
 const LEAD = 9;
-// You corkscrew this many whole turns on the way, then turn feet
-// first over the last LAND share of the flight.
+// You corkscrew this many whole turns on the way. Then, over the
+// last LAND share of the flight, you flip forward, head over heels:
+// from flying head first, round FLIP_EXTRA more whole turns, onto
+// your feet, upright by FLIP_DONE of the way through it.
 const TURNS = 3;
-const LAND = 0.25;
+const LAND = 0.4;
+const FLIP_EXTRA = 1;
+const FLIP_DONE = 0.92;
+// Your speed along the route: FAST_OUT times the average as you
+// leave, and still ARRIVE times it as you come down, so you land
+// moving instead of stopping in midair.
+const FAST_OUT = 1.6;
+const ARRIVE = 0.5;
 // Your middle, this far up from your feet, is what follows the
 // route.
 const MIDDLE = 0.9;
@@ -103,6 +112,8 @@ const sky = new Vector3();
 const pushed = new Vector3();
 const basis = new Matrix4();
 const flying = new Quaternion();
+const flipping = new Quaternion();
+const landSide = new Vector3();
 
 /** Turn `out` to stand along `up`, with your front along `front`. */
 function stand(up: Vector3, front: Vector3, out: Quaternion) {
@@ -298,8 +309,12 @@ export function flyTrip(trip: Trip, dt: number, model: Object3D) {
   trip.launched = true;
 
   const u = Math.min((trip.time - trip.rise) / trip.seconds, 1);
-  // Fast out of the star, slowing as you come in.
-  const eased = Math.sin((u * Math.PI) / 2);
+  // Fast out of the star, slowing as you come in, but still moving
+  // as you land: a curve starting at speed FAST_OUT, ending at ARRIVE.
+  const eased =
+    (FAST_OUT + ARRIVE - 2) * u ** 3 +
+    (3 - 2 * FAST_OUT - ARRIVE) * u ** 2 +
+    FAST_OUT * u;
   trip.along = trip.lead + (1 - trip.lead) * eased;
   route.getPointAt(trip.along, middle);
   route.getTangentAt(trip.along, ahead);
@@ -319,9 +334,22 @@ export function flyTrip(trip: Trip, dt: number, model: Object3D) {
   const turned = trip.rise > 0 ? 1 - (1 - x) ** 2 : smooth(x);
   const spin = TURNS * 2 * Math.PI * turned;
   headFirst(ahead, trip.up, spin, flying);
-  // Then turn feet first.
-  const land = smooth((u - (1 - LAND)) / LAND);
-  model.quaternion.slerpQuaternions(flying, trip.landTurn, land);
+  // Then flip forward onto your feet. Turned round the side of how
+  // you'll stand: a quarter turn from standing is flying head first,
+  // belly down. From there, keep going the same way, head down,
+  // then back, then up, plus FLIP_EXTRA whole turns.
+  const flip = (u - (1 - LAND)) / LAND;
+  if (flip <= 0) {
+    model.quaternion.copy(flying);
+  } else {
+    const done = smooth(Math.min(flip / FLIP_DONE, 1));
+    const angle = (Math.PI / 2) * (1 + done * (3 + 4 * FLIP_EXTRA));
+    landSide.set(1, 0, 0).applyQuaternion(trip.landTurn);
+    flipping.setFromAxisAngle(landSide, angle).multiply(trip.landTurn);
+    // Ease out of flying into the flip, so there's no snap.
+    const into = smooth(Math.min(flip / 0.3, 1));
+    model.quaternion.slerpQuaternions(flying, flipping, into);
+  }
   // Your feet are MIDDLE below your middle, whichever way you're
   // turned.
   bodyUp.set(0, 1, 0).applyQuaternion(model.quaternion);

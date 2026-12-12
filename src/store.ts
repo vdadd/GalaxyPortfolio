@@ -111,6 +111,7 @@ export const player = {
   turning: 0, // radians per second; above 0 when turning left
   climb: 0, // speed up (+) or down (-); 0 on the ground
   onGround: true,
+  long: false, // in a long jump
   // On a Launch Star flight: the route your middle follows, and
   // how far along it you are (0 to 1). null on foot.
   route: null as CatmullRomCurve3 | null,
