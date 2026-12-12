@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { makeRandom } from "../utils/noise";
 import { seedFrom } from "../utils/terrain";
-import { FOOTPRINT, LANDMARKS, doorOf, hasDoorway } from "./landmarks";
+import { LANDMARKS, doorOf, footprintOf, hasDoorway } from "./landmarks";
 import { NPCS } from "./npcs";
 import { LAUNCH_STAR_DIRECTION, type Planet } from "./planets";
 import { PONDS } from "./ponds";
@@ -58,7 +58,7 @@ export function pathsFor(planet: Planet) {
     ...landmarks.map((landmark) =>
       hasDoorway(landmark)
         ? { dir: doorOf(planet, landmark, PORCH), room: 0.5 }
-        : spot(landmark.direction, FOOTPRINT[landmark.kind] * 0.8),
+        : spot(landmark.direction, footprintOf(landmark) * 0.8),
     ),
     ...NPCS.flatMap((npc) =>
       npc.planet === planet.id && "direction" in npc
@@ -74,7 +74,7 @@ export function pathsFor(planet: Planet) {
       spot(pond.direction, pond.size * 1.34 + 0.5),
     ),
     ...doorways.map((home) =>
-      spot(home.direction, FOOTPRINT[home.kind]),
+      spot(home.direction, footprintOf(home)),
     ),
   ];
 

@@ -1,5 +1,6 @@
 import type { DecorKind } from "../utils/scatter";
 import type { Hobby, Landmark } from "./landmarks";
+import { VENUES } from "./venues";
 
 /**
  * A solid part of something, in that thing's own space: +y is up,
@@ -56,6 +57,8 @@ export function shapesOf(landmark: Landmark): Shape[] {
       ];
     case "den":
       return [...denShell(), ...rise(DEN_PROPS[landmark.hobby])];
+    case "venue":
+      return VENUES[landmark.venue].shapes;
   }
 }
 
@@ -110,14 +113,6 @@ const DEN_PROPS: Record<Hobby, Shape[]> = {
     { at: [1.15, -1.15], radius: 0.3, top: 1.1 }, // guitar on a stand
     { at: [1.65, -0.3], half: [0.3, 0.2], turn: -0.5, top: 0.5 }, // amp
     { at: [-0.1, -1.4], half: [0.45, 0.22], top: 0.8 }, // records
-  ],
-  gym: [
-    // The bench, under the bar on its rack.
-    { at: [0.6, -0.45], half: [0.85, 0.65], top: 1.2 },
-    // The pull-up bar's posts. The bar is over your head.
-    { at: [-1.75, -1.35], radius: 0.1, top: 2.2 },
-    { at: [-0.55, -1.35], radius: 0.1, top: 2.2 },
-    { at: [1.75, 0.35], half: [0.22, 0.55], top: 0.7 }, // dumbbells
   ],
   football: [
     { at: [0.4, -1.4], half: [0.65, 0.22], top: 1.35 }, // TV on a stand

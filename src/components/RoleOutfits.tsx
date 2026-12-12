@@ -157,6 +157,8 @@ export function RoleLayer({ look }: { look: RoleLook }) {
       return <Suit lapel="#1a2847" tie="#c8323c" />;
     case "senator":
       return <Suit lapel="#5e1c2b" tie="#1e3a6b" bow pin />;
+    case "gymgoer":
+      return null;
     case "tutor":
       // A pencil tucked in the shirt pocket.
       return (
@@ -307,6 +309,8 @@ export function RoleHeld({ look }: { look: RoleLook }) {
       return <Gavel />;
     case "tutor":
       return <Textbook />;
+    case "gymgoer":
+      return null;
   }
 }
 

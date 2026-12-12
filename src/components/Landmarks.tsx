@@ -9,11 +9,11 @@ import type { Placement } from "../utils/placement";
 import { GameRoom } from "./landmarks/Arcade";
 import { Den } from "./landmarks/Den";
 import { FootballRoom } from "./landmarks/Football";
-import { GymRoom } from "./landmarks/Gym";
 import { Hut } from "./landmarks/Hut";
 import { MusicRoom } from "./landmarks/Music";
 import { Signpost } from "./landmarks/Signpost";
 import { Workshop } from "./landmarks/Workshop";
+import { Venue } from "./venues/Venue";
 
 /** Every landmark on one planet, each standing on the ground. */
 export function Landmarks({ planet }: { planet: Planet }) {
@@ -75,6 +75,16 @@ function Model({ planet, landmark, spot }: ModelProps) {
           <Inside hobby={landmark.hobby} />
         </Den>
       );
+    case "venue":
+      return (
+        <Venue
+          planet={planet}
+          spot={spot}
+          venue={landmark.venue}
+          sign={landmark.sign}
+          link={landmark.link}
+        />
+      );
   }
 }
 
@@ -83,8 +93,6 @@ function Inside({ hobby }: { hobby: Hobby }) {
   switch (hobby) {
     case "music":
       return <MusicRoom />;
-    case "gym":
-      return <GymRoom />;
     case "football":
       return <FootballRoom />;
     case "games":

@@ -9,6 +9,7 @@ import {
 } from "./landmarks";
 import { PLANETS } from "./planets";
 import { DEN, NPC_BODY } from "./solids";
+import { VENUES, type VenueId } from "./venues";
 
 type Vec3 = [number, number, number];
 
@@ -26,6 +27,7 @@ export const ROLE_LOOKS = [
   "athlete",
   "senator",
   "tutor",
+  "gymgoer", // in the background, at the outdoor gym
 ] as const;
 export type HobbyLook = (typeof HOBBY_LOOKS)[number];
 export type RoleLook = (typeof ROLE_LOOKS)[number];
@@ -45,7 +47,7 @@ export const LINK_KEYS = ["1", "2", "3", "4"];
 /**
  * Someone you can walk up to and talk to, a box of text at a time.
  * Each stands on a planet: out in the open, at a direction from
- * its center like a landmark; inside a den, at `at` (x, z) on its
+ * its center like a landmark; inside a den or venue, at `at` (x, z) on its
  * floor; or outside a hut, at `at` (x, z) from its middle (its door
  * faces +z).
  */
@@ -62,12 +64,9 @@ export type Npc = {
 } & (
   | { direction: Vec3 }
   | { den: Hobby; at: [number, number] }
+  | { venue: VenueId; at: [number, number] }
   | { hut: string; at: [number, number] }
 );
-
-// Where people stand outside a hut: by the door, on its left as
-// you walk up.
-const AT_THE_DOOR: [number, number] = [-1.3, 2.05];
 
 const instagram = (handle: string): Link => ({
   url: `https://www.instagram.com/${handle}/`,
@@ -167,8 +166,8 @@ export const NPCS: Npc[] = [
       },
     ],
   },
-  // On the Hobbies planet, one in each den, telling you what Vivek
-  // likes to do.
+  // On the Hobbies planet, one in each den (and the outdoor gym),
+  // telling you what Vivek likes to do.
   {
     id: "riff",
     planet: "interests",
@@ -199,8 +198,8 @@ export const NPCS: Npc[] = [
   {
     id: "max",
     planet: "interests",
-    den: "gym",
-    at: [-1.15, -0.85],
+    venue: "gym",
+    at: [-1.4, 0.8],
     name: "Max",
     look: "lifter",
     about: "Lifting",
@@ -256,13 +255,13 @@ export const NPCS: Npc[] = [
         "know where it comes from.",
     ],
   },
-  // On the Experience planet, one at the door of each hut, telling
-  // you about Vivek's role there.
+  // On the Experience planet, one in each venue, telling you about
+  // Vivek's role there.
   {
     id: "hex",
     planet: "experience",
-    hut: "hackpsu",
-    at: AT_THE_DOOR,
+    venue: "hackpsu",
+    at: [1.5, 0.7],
     name: "Hex",
     look: "hacker",
     about: "HackPSU",
@@ -284,8 +283,8 @@ export const NPCS: Npc[] = [
   {
     id: "atlas",
     planet: "experience",
-    hut: "ccsg",
-    at: AT_THE_DOOR,
+    venue: "ccsg",
+    at: [1.2, 1.0],
     name: "Atlas",
     look: "delegate",
     about: "CCSG",
@@ -302,8 +301,8 @@ export const NPCS: Npc[] = [
   {
     id: "dink",
     planet: "experience",
-    hut: "pickleball",
-    at: AT_THE_DOOR,
+    venue: "pickleball",
+    at: [-1.9, -0.3],
     name: "Dink",
     look: "athlete",
     about: "Pickleball Club",
@@ -319,8 +318,8 @@ export const NPCS: Npc[] = [
   {
     id: "euler",
     planet: "experience",
-    hut: "math-ta",
-    at: AT_THE_DOOR,
+    venue: "math-ta",
+    at: [-1.3, -1.1],
     name: "Euler",
     look: "tutor",
     about: "Teaching Assistant",
@@ -335,8 +334,8 @@ export const NPCS: Npc[] = [
   {
     id: "sage",
     planet: "experience",
-    hut: "behrend-sga",
-    at: AT_THE_DOOR,
+    venue: "behrend-sga",
+    at: [0, -1.5],
     name: "Sage",
     look: "senator",
     about: "Behrend SGA",
@@ -355,7 +354,8 @@ const spots = new Map<string, Placement>();
 
 /**
  * Where `npc` stands, from their planet's center. Out in the open,
- * they face the side the camera sees; in a den, out of its front;
+ * they face the side the camera sees; in a den or venue, out of
+ * its front;
  * by a hut, out from its door. Worked out once, then kept.
  */
 export function spotOf(npc: Npc) {
@@ -383,6 +383,19 @@ export function spotOf(npc: Npc) {
         NPC_BODY.radius,
         [ahead.x, ahead.y, ahead.z],
       );
+    } else if ("venue" in npc) {
+      const { venue } = npc;
+      const home = homeOf(npc.planet, venue, (landmark) =>
+        landmark.kind === "venue" && landmark.venue === venue,
+      );
+      const { position, quaternion } = landmarkSpot(planet, home);
+      const [x, z] = npc.at;
+      spot = {
+        position: new Vector3(x, VENUES[venue].floor, z)
+          .applyQuaternion(quaternion)
+          .add(position),
+        quaternion: quaternion.clone(),
+      };
     } else {
       const { den } = npc;
       const home = homeOf(npc.planet, `${den} den`, (landmark) =>

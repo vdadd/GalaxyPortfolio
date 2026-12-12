@@ -11,18 +11,20 @@ const TILTS = [-8, 5, -4, 7, -6, 3, 0, -5, 8, -3, 6, -7, 4, -2];
 /** The big bouncy title shown while the camera flies in at the start. */
 export function TitleCard() {
   const flying = useTravel((s) => s.flying);
-  // Only the first flight gets the title: once it lands, it's gone.
-  const [landed, setLanded] = useState(false);
+  // Only the first flight gets the title. Once it lands, the title
+  // fades ("leaving"), then goes for good, even if you launch again
+  // before it's gone.
+  const [phase, setPhase] = useState<"in" | "leaving" | "gone">("in");
+  if (!flying && phase === "in") setPhase("leaving");
   useEffect(() => {
-    if (flying) return;
-    // Let it fade out (the "leaving" style) before it goes.
-    const t = setTimeout(() => setLanded(true), 700);
+    if (phase !== "leaving") return;
+    const t = setTimeout(() => setPhase("gone"), 700);
     return () => clearTimeout(t);
-  }, [flying]);
-  if (landed) return null;
+  }, [phase]);
+  if (phase === "gone") return null;
 
   return (
-    <div className={flying ? "title-card" : "title-card leaving"}>
+    <div className={phase === "in" ? "title-card" : "title-card leaving"}>
       <h1 aria-label={TITLE}>
         {[...TITLE].map((ch, i) => (
           <span

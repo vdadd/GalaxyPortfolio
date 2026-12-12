@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshStandardMaterial } from "three";
 import { isHobbyLook, type Look } from "../data/npcs";
+import type { Activity } from "../data/venues";
+import { pose } from "./activity";
+import { Barbell, Dumbbell } from "./GymGear";
 import { textTexture } from "../utils/textTexture";
 import { HobbyHeadwear, HobbyHeld, HobbyLayer } from "./HobbyOutfits";
 import { paint } from "./landmarks/materials";
@@ -123,6 +126,15 @@ const OUTFITS: Record<Look, Outfit> = {
     pants: "#4a4f5c",
     shoes: "#3a2414",
   }),
+  gymgoer: outfit({
+    skin: "#d9a074",
+    hair: "#7a4a24",
+    shirt: "#f08a3c", // an orange tank top
+    sleeves: "#d9a074", // bare arms
+    cuffs: "#d9a074",
+    pants: "#2e3440", // gym shorts
+    shoes: "#f4f4f4",
+  }),
 };
 
 type Colors = Record<Exclude<keyof Outfit, "sleeves">, string> & {
@@ -172,24 +184,62 @@ const WAVING: Record<Look, number> = {
   athlete: 1,
   senator: 0,
   tutor: 1,
+  gymgoer: 1,
 };
 
-type VillagerProps = { look: Look; mood: { current: Mood } };
+type VillagerProps = {
+  look: Look;
+  mood: { current: Mood };
+  // Busy in the background (see activity.ts), instead of waving
+  // and talking. `offset` keeps two at the same thing out of step;
+  // `end` is which end of a court a player is at.
+  activity?: Activity;
+  offset?: number;
+  end?: -1 | 1;
+};
 
 /**
  * Someone who lives on the planets: standing on y = 0, facing +z,
  * dressed for their job. They breathe, wave as you walk up, and nod
- * and gesture while they talk.
+ * and gesture while they talk. Or, given an activity, they get on
+ * with it.
  */
-export function Villager({ look, mood }: VillagerProps) {
+export function Villager(props: VillagerProps) {
+  const { look, mood, activity, offset = 0, end = -1 } = props;
   const outfit = OUTFITS[look];
+  const root = useRef<Group>(null);
   const upper = useRef<Group>(null);
   const head = useRef<Group>(null);
   const free = WAVING[look];
-  const waving = useRef<Group>(null); // the free arm
+  const arms = useRef<(Group | null)[]>([]);
+  const legs = useRef<(Group | null)[]>([]);
+  const bar = useRef<Group>(null);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
+    if (activity) {
+      const [r0, r1] = arms.current;
+      const [l0, l1] = legs.current;
+      if (root.current && head.current && r0 && r1 && l0 && l1) {
+        pose(
+          activity,
+          t,
+          {
+            root: root.current,
+            arms: [r0, r1],
+            legs: [l0, l1],
+            head: head.current,
+            bar: bar.current,
+          },
+          offset,
+          end,
+        );
+      }
+      if (upper.current) {
+        upper.current.scale.y = 1 + Math.sin(t * 2.2 + offset) * 0.012;
+      }
+      return;
+    }
     const { hello, talking } = mood.current;
     // Breathing: the chest rises and falls, just a little.
     if (upper.current) {
@@ -201,7 +251,7 @@ export function Villager({ look, mood }: VillagerProps) {
     }
     // The free arm swings up and out to wave, side to side; while
     // talking it moves in front of them instead, as they explain.
-    const arm = waving.current;
+    const arm = arms.current[free];
     if (arm) {
       const side = SIDES[free];
       const up = hello * (2.3 + Math.sin(t * 9) * 0.35);
@@ -210,13 +260,33 @@ export function Villager({ look, mood }: VillagerProps) {
     }
   });
 
+  // What the hands hold: their usual things, or what the activity
+  // needs (a dumbbell in each hand), or nothing.
+  const holds = (i: number) => {
+    if (!activity) return i !== free ? <Held look={look} /> : null;
+    if (activity === "curl") return <Dumbbell size={0.8} />;
+    if (activity === "rally" && i !== free) return <Held look={look} />;
+    return null;
+  };
+
   return (
-    <group>
-      {SIDES.map((side) => (
-        <group key={side} position={[side * 0.11, HIP, 0]}>
+    <group ref={root}>
+      {SIDES.map((side, i) => (
+        <group
+          key={side}
+          ref={(g) => {
+            legs.current[i] = g;
+          }}
+          position={[side * 0.11, HIP, 0]}
+        >
           <Leg outfit={outfit} />
         </group>
       ))}
+      {activity === "bench" && (
+        <group ref={bar}>
+          <Barbell />
+        </group>
+      )}
       {/* Everything above the hips, which breathes. */}
       <group ref={upper} position-y={HIP}>
         <group position-y={-HIP}>
@@ -231,17 +301,17 @@ export function Villager({ look, mood }: VillagerProps) {
           {SIDES.map((side, i) => (
             <group
               key={side}
-              ref={i === free ? waving : undefined}
+              ref={(g) => {
+                arms.current[i] = g;
+              }}
               position={[side * 0.26, SHOULDER, 0]}
               rotation-z={side * 0.22}
             >
               <Arm outfit={outfit} />
               {/* Whatever this hand holds, kept upright. */}
-              {i !== free && (
-                <group position-y={-0.37} rotation-z={-side * 0.22}>
-                  <Held look={look} />
-                </group>
-              )}
+              <group position-y={-0.37} rotation-z={-side * 0.22}>
+                {holds(i)}
+              </group>
             </group>
           ))}
           <group ref={head} position-y={HEAD}>

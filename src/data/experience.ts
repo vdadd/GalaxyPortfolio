@@ -2,16 +2,16 @@ export type Role = { title: string; dates: string };
 
 export type Experience = {
   id: string;
-  name: string; // short name, for the hut's sign
+  name: string; // short name, for the sign out front
   fullName: string;
   roles: Role[]; // newest first
-  // What I did there, in my words. (The person at its hut tells
+  // What I did there, in my words. (The person at its venue tells
   // you about it too: see npcs.ts.)
   about: string[];
-  roof: string; // the hut's roof color
 };
 
-/** Groups I'm part of (or was), newest first. Each gets a hut. */
+/** Groups I'm part of (or was), newest first. Each gets a venue (see venues.ts),
+ * built for what goes on there. */
 export const EXPERIENCE: Experience[] = [
   {
     id: "hackpsu",
@@ -31,7 +31,6 @@ export const EXPERIENCE: Experience[] = [
       "Before that, on the marketing team, I made content and tracked " +
         "analytics to grow our reach online.",
     ],
-    roof: "#4f7fd9",
   },
   {
     id: "ccsg",
@@ -48,7 +47,6 @@ export const EXPERIENCE: Experience[] = [
         "Penn State's Commonwealth Campuses.",
       "I'm also on the Constitutional Review Committee.",
     ],
-    roof: "#e0574a",
   },
   {
     id: "pickleball",
@@ -63,7 +61,6 @@ export const EXPERIENCE: Experience[] = [
       "I worked with other clubs to get more students involved and " +
         "active.",
     ],
-    roof: "#4fae6b",
   },
   {
     id: "math-ta",
@@ -79,7 +76,6 @@ export const EXPERIENCE: Experience[] = [
       "I graded and helped students in MATH 140 and 141 (Calculus I " +
         "and II) with the algebra, geometry, and trig underneath.",
     ],
-    roof: "#e8a23a",
   },
   {
     id: "behrend-sga",
@@ -91,6 +87,5 @@ export const EXPERIENCE: Experience[] = [
         "student body and administrators.",
       "I was a voting member of the Senate.",
     ],
-    roof: "#9b6fd6",
   },
 ];
