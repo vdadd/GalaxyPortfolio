@@ -14,10 +14,22 @@ export function Dialogue() {
 
 type SpeechProps = { npc: Npc; onDone: () => void };
 
+// How fast a line types itself out, in letters per second.
+const LETTERS_PER_SECOND = 45;
+
 function Speech({ npc, onDone }: SpeechProps) {
   const [line, setLine] = useState(0);
+  const text = npc.lines[line];
+  const [shown, finish] = useTyped(text);
+  const typing = shown < text.length;
   const last = line === npc.lines.length - 1;
-  const next = () => (last ? onDone() : setLine(line + 1));
+  // While it's still typing, E or a click fills in the rest of the
+  // line first; the next press moves on.
+  const next = () => {
+    if (typing) finish();
+    else if (last) onDone();
+    else setLine(line + 1);
+  };
 
   // E (or a click) shows the next line, and after the last one,
   // says goodbye. Escape leaves early. Like the travel menu, this
@@ -30,13 +42,12 @@ function Speech({ npc, onDone }: SpeechProps) {
         onDone();
       } else if (e.code === "KeyE" && !e.repeat) {
         e.stopPropagation();
-        if (last) onDone();
-        else setLine(line + 1);
+        next();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [line, last, onDone]);
+  });
 
   return (
     <div
@@ -49,11 +60,19 @@ function Speech({ npc, onDone }: SpeechProps) {
         {npc.name}
         <span className="speech-about">{npc.about}</span>
       </div>
-      <p>{npc.lines[line]}</p>
+      {/* The whole line is laid out from the start, with the part not
+          typed yet hidden, so words never jump to the next row
+          halfway through. Screen readers get the whole line. */}
+      <p aria-label={text}>
+        <span aria-hidden>{text.slice(0, shown)}</span>
+        <span aria-hidden className="speech-untyped">
+          {text.slice(shown)}
+        </span>
+      </p>
       <div className="speech-keys">
         <span>
           <kbd className="prompt-key">E</kbd>
-          {last ? "Bye!" : "Next"}
+          {typing ? "Skip" : last ? "Bye!" : "Next"}
         </span>
         {(npc.links ?? []).map((link, i) => (
           <span key={link.url}>
@@ -67,4 +86,27 @@ function Speech({ npc, onDone }: SpeechProps) {
       </div>
     </div>
   );
+}
+
+/**
+ * How many letters of `text` are showing: it counts up from 0, and
+ * starts again whenever the text changes. `finish` shows them all.
+ * (This is also where a voice could start speaking the line later.)
+ */
+function useTyped(text: string): [number, () => void] {
+  const [typed, setTyped] = useState({ text, count: 0 });
+  // A new line: start again from nothing, during this render.
+  const count = typed.text === text ? typed.count : 0;
+  if (typed.text !== text) setTyped({ text, count: 0 });
+
+  useEffect(() => {
+    if (count >= text.length) return;
+    const t = setTimeout(
+      () => setTyped({ text, count: count + 1 }),
+      1000 / LETTERS_PER_SECOND,
+    );
+    return () => clearTimeout(t);
+  }, [text, count]);
+
+  return [count, () => setTyped({ text, count: text.length })];
 }
