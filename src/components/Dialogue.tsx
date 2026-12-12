@@ -70,10 +70,6 @@ function Speech({ npc, onDone }: SpeechProps) {
         </span>
       </p>
       <div className="speech-keys">
-        <span>
-          <kbd className="prompt-key">E</kbd>
-          {typing ? "Skip" : last ? "Bye!" : "Next"}
-        </span>
         {(npc.links ?? []).map((link, i) => (
           <span key={link.url}>
             <kbd className="prompt-key">{LINK_KEYS[i]}</kbd>
@@ -82,6 +78,11 @@ function Speech({ npc, onDone }: SpeechProps) {
         ))}
         <span className="speech-count">
           {line + 1} / {npc.lines.length}
+        </span>
+        {/* The tab at the bottom right, like a button on the scroll. */}
+        <span className="speech-next">
+          <kbd className="prompt-key">E</kbd>
+          {typing ? "Skip" : last ? "Done" : "Next"}
         </span>
       </div>
     </div>

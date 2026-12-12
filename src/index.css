@@ -162,66 +162,6 @@ html, body, #root {
   .prompt { transform: none; transition: opacity 150ms ease-out; }
 }
 
-/* ---------- What people say ---------- */
-.speech {
-  position: fixed;
-  left: 50%;
-  bottom: 28px;
-  z-index: 900; /* over the labels, under the travel menu */
-  box-sizing: border-box;
-  width: min(640px, calc(100vw - 32px));
-  padding: 16px 20px 14px;
-  transform: translateX(-50%);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 14px;
-  background: rgba(19, 38, 74, 0.94); /* the travel menu's navy */
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-  color: white;
-  font: 16px/1.5 system-ui, sans-serif;
-  cursor: pointer;
-  user-select: none;
-  animation: speech-in 160ms ease-out;
-}
-
-.speech-name {
-  margin-bottom: 6px;
-  color: #ffd76a;
-  font-weight: 700;
-}
-
-.speech-about {
-  margin-left: 10px;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.speech p {
-  margin: 0 0 12px;
-}
-
-.speech-keys {
-  display: flex;
-  flex-wrap: wrap; /* many links: a second row, not squashed words */
-  align-items: center;
-  gap: 8px 18px;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.speech-keys span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.speech-keys .speech-count {
-  margin-left: auto;
-  color: rgba(255, 255, 255, 0.5);
-}
-
 @keyframes speech-in {
   from { opacity: 0; transform: translate(-50%, 10px); }
 }
@@ -241,21 +181,16 @@ html, body, #root {
 .travel-backdrop,
 .prompt,
 .prompt-key,
-.speech,
 .planet-label {
   font-family: var(--font-body);
 }
 
-.travel-menu h2,
-.speech-name {
+.travel-menu h2 {
   font-family: var(--font-title);
   font-weight: 400;
   letter-spacing: 0.04em;
 }
 
-.speech-name { font-size: 20px; }
-.speech-about { font-family: var(--font-body); letter-spacing: 0; }
-.speech p { font-size: 18px; font-weight: 500; }
 .speech-untyped { visibility: hidden; }
 
 /* ---------- The title as you fly in ---------- */
@@ -302,4 +237,123 @@ html, body, #root {
 
 @media (prefers-reduced-motion: reduce) {
   .title-card h1 span { animation: none; }
+}
+
+/* ---------- What people say: a parchment scroll ----------
+   Mottled paper with rolled-up ends at the top corners, a dark red
+   strip along the right and bottom edges, and ink-black writing. */
+.speech {
+  --paper: #e6d3a8;
+  --paper-dark: #c9ad78;
+  --ink: #2a1d10;
+  --wine: #7a1c22;
+  --gold: #d9b048;
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 900; /* over the labels, under the travel menu */
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
+  min-height: 150px;
+  padding: 14px 34px 26px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  /* Paper: a few soft blotches over a base colour, then grain. */
+  background:
+    radial-gradient(circle at 18% 30%, rgba(255, 245, 215, 0.55), transparent 40%),
+    radial-gradient(circle at 70% 75%, rgba(170, 135, 80, 0.25), transparent 45%),
+    radial-gradient(circle at 90% 20%, rgba(255, 240, 200, 0.4), transparent 35%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.1 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--paper);
+  border: 2px solid #8a6a3a;
+  /* The red strip, then a dark outline round it all, then a shadow. */
+  box-shadow:
+    inset 0 0 18px rgba(120, 85, 40, 0.35),
+    7px 7px 0 var(--wine),
+    7px 7px 0 2px #3b0d10,
+    0 10px 30px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  font: 500 19px/1.5 var(--font-body);
+  cursor: pointer;
+  user-select: none;
+  animation: speech-in 200ms ease-out;
+}
+
+/* The rolled ends: a curl of paper at each top corner. */
+.speech::before,
+.speech::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 26px;
+  height: 34px;
+  border: 2px solid #8a6a3a;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, var(--paper) 30%, var(--paper-dark));
+  box-shadow: inset -3px -3px 6px rgba(90, 60, 25, 0.35);
+}
+.speech::before { left: -12px; }
+.speech::after { right: -12px; }
+
+.speech-name {
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid rgba(110, 80, 40, 0.35);
+  color: #111;
+  font: 400 24px/1 var(--font-title);
+  letter-spacing: 0.04em;
+}
+
+.speech-about {
+  margin-left: 12px;
+  color: rgba(42, 29, 16, 0.6);
+  font: 600 14px var(--font-body);
+  letter-spacing: 0;
+}
+
+.speech p {
+  margin: 0 0 14px;
+}
+
+.speech-keys {
+  display: flex;
+  flex-wrap: wrap; /* many links: a second row, not squashed words */
+  align-items: center;
+  gap: 8px 18px;
+  color: rgba(42, 29, 16, 0.85);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.speech-keys span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.speech .prompt-key {
+  background: #fff8e6;
+  color: var(--ink);
+  box-shadow: 0 3px 0 #8a6a3a;
+}
+
+.speech-keys .speech-count {
+  margin-left: auto;
+  color: rgba(42, 29, 16, 0.5);
+}
+
+/* Next / Done: a red tab with a gold edge, hanging off the corner. */
+.speech-keys .speech-next {
+  position: absolute;
+  right: -10px;
+  bottom: -18px;
+  padding: 4px 14px 4px 5px;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  background: linear-gradient(#93262d, var(--wine));
+  box-shadow: 0 0 0 2px #3b0d10, 0 4px 10px rgba(0, 0, 0, 0.35);
+  color: #ffd86a;
+  font: 400 18px/1 var(--font-title);
+  letter-spacing: 0.05em;
 }
