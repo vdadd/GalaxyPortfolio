@@ -26,71 +26,97 @@ html, body, #root {
 }
 
 .travel-menu {
-  width: min(320px, calc(100vw - 32px));
-  padding: 20px;
-  border-radius: 14px;
-  background: #13264a;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-  color: white;
+  position: relative;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 40px));
+  padding: 16px 30px 34px;
+  border-radius: 6px;
 }
 
+/* The title, with where you're leaving from beside it, over a line. */
 .travel-menu h2 {
-  margin: 0;
-  font-size: 20px;
-}
-
-.travel-from {
-  margin: 4px 0 16px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.65);
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(110, 80, 40, 0.35);
+  color: #111;
+  font-size: 26px;
+  line-height: 1;
 }
 
 .travel-menu ul {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
-.travel-menu button {
+/* Each planet: a pale card on the paper, its colour as a dot. */
+.travel-menu li button {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: inherit;
-  font: inherit;
-  font-size: 15px;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 2px solid #8a6a3a;
+  border-radius: 6px;
+  background: rgba(255, 248, 230, 0.7);
+  box-shadow: 0 3px 0 #8a6a3a;
+  color: var(--ink);
+  font: 600 18px var(--font-body);
   text-align: left;
   cursor: pointer;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
 
-.travel-menu button:hover {
-  background: rgba(79, 210, 255, 0.18);
-  border-color: #4fd2ff;
+.travel-menu li button:hover,
+.travel-menu li button:focus-visible {
+  border-color: var(--wine);
+  background: #fff8e6;
+  box-shadow: 0 3px 0 var(--wine);
 }
 
-.travel-menu button:focus-visible {
-  outline: 2px solid #4fd2ff;
+.travel-menu li button:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.travel-menu li button:focus-visible {
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
 .travel-dot {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(42, 29, 16, 0.55);
   border-radius: 50%;
   flex-shrink: 0;
 }
 
+/* Cancel: the red tab with a gold edge, off the bottom corner, as
+   in the speech scroll. */
 .travel-menu .travel-cancel {
-  justify-content: center;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.7);
+  position: absolute;
+  right: -10px;
+  bottom: -18px;
+  padding: 6px 16px;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  background: linear-gradient(#93262d, var(--wine));
+  box-shadow: 0 0 0 2px #3b0d10, 0 4px 10px rgba(0, 0, 0, 0.35);
+  color: #ffd86a;
+  font: 400 18px/1 var(--font-title);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.travel-menu .travel-cancel:hover,
+.travel-menu .travel-cancel:focus-visible {
+  background: linear-gradient(#a8303a, #8a2229);
+  outline: none;
+  box-shadow: 0 0 0 2px #3b0d10, 0 0 0 4px var(--gold),
+    0 4px 10px rgba(0, 0, 0, 0.35);
 }
 
 @keyframes travel-fade {
@@ -191,6 +217,13 @@ html, body, #root {
   letter-spacing: 0.04em;
 }
 
+/* Where you're leaving from, on its own line under the title. */
+.travel-menu .speech-about {
+  display: block;
+  margin: 6px 0 0;
+  font-family: var(--font-body);
+}
+
 .speech-untyped { visibility: hidden; }
 
 /* ---------- The title as you fly in ---------- */
@@ -239,25 +272,17 @@ html, body, #root {
   .title-card h1 span { animation: none; }
 }
 
-/* ---------- What people say: a parchment scroll ----------
-   Mottled paper with rolled-up ends at the top corners, a dark red
-   strip along the right and bottom edges, and ink-black writing. */
-.speech {
+/* ---------- A parchment scroll ----------
+   What people say, and the travel menu: mottled paper with rolled-up
+   ends at the top corners, a dark red strip along the right and
+   bottom edges, and ink-black writing. */
+.speech,
+.travel-menu {
   --paper: #e6d3a8;
   --paper-dark: #c9ad78;
   --ink: #2a1d10;
   --wine: #7a1c22;
   --gold: #d9b048;
-  position: fixed;
-  left: 50%;
-  bottom: 28px;
-  z-index: 900; /* over the labels, under the travel menu */
-  box-sizing: border-box;
-  width: min(760px, calc(100vw - 32px));
-  min-height: 150px;
-  padding: 14px 34px 26px;
-  transform: translateX(-50%);
-  border-radius: 6px;
   /* Paper: a few soft blotches over a base colour, then grain. */
   background:
     radial-gradient(circle at 18% 30%, rgba(255, 245, 215, 0.55), transparent 40%),
@@ -273,6 +298,19 @@ html, body, #root {
     7px 7px 0 2px #3b0d10,
     0 10px 30px rgba(0, 0, 0, 0.4);
   color: var(--ink);
+}
+
+.speech {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 900; /* over the labels, under the travel menu */
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
+  min-height: 150px;
+  padding: 14px 34px 26px;
+  transform: translateX(-50%);
+  border-radius: 6px;
   font: 500 19px/1.5 var(--font-body);
   cursor: pointer;
   user-select: none;
@@ -281,7 +319,9 @@ html, body, #root {
 
 /* The rolled ends: a curl of paper at each top corner. */
 .speech::before,
-.speech::after {
+.speech::after,
+.travel-menu::before,
+.travel-menu::after {
   content: "";
   position: absolute;
   top: -10px;
@@ -292,8 +332,10 @@ html, body, #root {
   background: radial-gradient(circle at 40% 40%, var(--paper) 30%, var(--paper-dark));
   box-shadow: inset -3px -3px 6px rgba(90, 60, 25, 0.35);
 }
-.speech::before { left: -12px; }
-.speech::after { right: -12px; }
+.speech::before,
+.travel-menu::before { left: -12px; }
+.speech::after,
+.travel-menu::after { right: -12px; }
 
 .speech-name {
   padding-bottom: 8px;

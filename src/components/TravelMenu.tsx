@@ -43,8 +43,12 @@ export function TravelMenu() {
         aria-labelledby="travel-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="travel-title">Where to?</h2>
-        <p className="travel-from">Launching from {here?.name}</p>
+        <h2 id="travel-title">
+          Where to?
+          <span className="speech-about">
+            Launching from {here?.name}
+          </span>
+        </h2>
         <ul>
           {destinations.map((p, i) => (
             <li key={p.id}>
