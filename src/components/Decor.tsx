@@ -90,6 +90,28 @@ const oakCanopyShape = combine(
   blob(0.75, -0.2, 2.4, 0.95),
   blob(0.75, 0.1, 3.3, 0.1),
 );
+// A canopy tree: a tall trunk with boughs spreading out near the
+// top, under a wide, flat crown well over your head. Neighbours'
+// crowns meet, roofing over the forest.
+const leafPad = (r: number, x: number, y: number, z: number) =>
+  new IcosahedronGeometry(r, 1).scale(1, 0.6, 1).translate(x, y, z);
+const canopyTrunkShape = combine(
+  new CylinderGeometry(0.26, 0.42, 4.9, 8).translate(0, 2.45, 0),
+  ...[0, 1.6, 3.2, 4.7].map((turn, i) =>
+    new CylinderGeometry(0.06, 0.13, 2.1, 5)
+      .translate(0, 1.05, 0)
+      .rotateZ(1.0 + 0.12 * i)
+      .translate(0, 3.7 + 0.15 * i, 0)
+      .rotateY(turn),
+  ),
+);
+const canopyCrownShape = combine(
+  leafPad(1.7, 0, 5.4, 0),
+  ...[0, 1.05, 2.1, 3.15, 4.2, 5.25].map((turn, i) =>
+    leafPad(1.25, 2.0 * Math.cos(turn), 5.0 + 0.2 * (i % 2), 2.0 * Math.sin(turn)),
+  ),
+  leafPad(1.1, 0.3, 6.2, -0.2),
+);
 const bushShape = combine(blob(0.45, 0, 0.3, 0), blob(0.35, 0.35, 0.22, 0.1), blob(0.3, -0.3, 0.2, -0.12));
 const rockShape = new DodecahedronGeometry(0.4, 0).translate(0, 0.15, 0);
 // Three thin blades, each leaning out a little in a different direction.
@@ -120,6 +142,7 @@ const COLORS: Record<DecorKind, Color[]> = {
   birchTree: palette("#9cc94f", "#b0d25a", "#8fbf4a", "#a6cc55", "#e0b83c"),
   poplarTree: palette("#3f8f3f", "#4c9a40", "#367f3a"),
   // And the odd oak's turned orange or red.
+  canopyTree: palette("#2d6e34", "#357a3a", "#29652f", "#3d8240"),
   oakTree: palette("#2f7d3a", "#3a8a40", "#2a6e35", "#347a3c", "#d9822b", "#c4572e"),
   bush: palette("#3d9a46", "#4aa64a", "#58b04c"),
   rock: palette("#8a8f99", "#9aa0a8", "#7d838c"),
@@ -171,6 +194,7 @@ export function Decor({ planet }: { planet: PlanetData }) {
       birchTree: emptyBatch(),
       poplarTree: emptyBatch(),
       oakTree: emptyBatch(),
+      canopyTree: emptyBatch(),
       bush: emptyBatch(),
       rock: emptyBatch(),
       flower: emptyBatch(),
@@ -201,13 +225,14 @@ export function Decor({ planet }: { planet: PlanetData }) {
     birchTree,
     poplarTree,
     oakTree,
+    canopyTree,
     bush,
     rock,
     flower,
     tuft,
     trunks,
   } = batches;
-  // 17 draw calls per planet, no matter how many plants and rocks it has.
+  // 19 draw calls per planet, no matter how many plants and rocks it has.
   return (
     <>
       <Instanced geometry={trunkShape} material={bark} matrices={trunks} />
@@ -221,6 +246,8 @@ export function Decor({ planet }: { planet: PlanetData }) {
       <Instanced geometry={poplarCanopyShape} material={tinted} {...poplarTree} />
       <Instanced geometry={oakTrunkShape} material={bark} matrices={oakTree.matrices} />
       <Instanced geometry={oakCanopyShape} material={tinted} {...oakTree} />
+      <Instanced geometry={canopyTrunkShape} material={bark} matrices={canopyTree.matrices} />
+      <Instanced geometry={canopyCrownShape} material={tinted} {...canopyTree} />
       <Instanced geometry={bushShape} material={tinted} {...bush} />
       <Instanced geometry={rockShape} material={tinted} {...rock} />
       <Instanced geometry={tuftShape} material={tinted} {...tuft} />

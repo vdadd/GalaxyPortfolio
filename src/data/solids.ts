@@ -29,6 +29,8 @@ export const DECOR_SOLIDS: Partial<
   birchTree: { radius: 0.5, top: 3.5 },
   poplarTree: { radius: 0.6, top: 4 },
   oakTree: { radius: 1.4, top: 3.9 },
+  // Just the trunk: you walk under the crown.
+  canopyTree: { radius: 0.45, top: 6.8 },
   bush: { radius: 0.6, top: 0.75 },
   rock: { radius: 0.4, top: 0.55 },
 };

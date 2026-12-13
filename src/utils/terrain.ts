@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, IcosahedronGeometry, Vector3 } from "three";
 import { PLANETS } from "../data/planets";
 import { PONDS } from "../data/ponds";
+import { forestDepth } from "./forest";
 import { fbm, noiseField } from "./noise";
 
 // Two shades of grass: sunny hilltops and slightly darker dips.
@@ -9,6 +10,8 @@ const GRASS_DARK = new Color("#5aac46");
 // Ponds: sand at the edge of the water, darker mud deeper down.
 const SAND = new Color("#e3cf94");
 const MUD = new Color("#8a7d52");
+// The forest floor, deep in the woods: shaded under the trees.
+const FOREST_FLOOR = new Color("#2f6a2c");
 
 /** Turns a word like "projects" into a fixed number, so each planet gets its own hills. */
 export function seedFrom(text: string) {
@@ -95,10 +98,12 @@ export function makeTerrainGeometry(radius: number, seed: number) {
     const sum = heights[i] + heights[i + 1] + heights[i + 2];
     const base = sum > 0 ? GRASS_LIGHT : GRASS_DARK;
     shade.copy(base);
-    // Round a pond, low ground turns to sand, then mud under water.
     middle.fromBufferAttribute(position, i);
     middle.add(v.fromBufferAttribute(position, i + 1));
     middle.add(v.fromBufferAttribute(position, i + 2)).normalize();
+    // Darker the deeper into the woods.
+    shade.lerp(FOREST_FLOOR, 0.75 * forestDepth(middle, radius, seed));
+    // Round a pond, low ground turns to sand, then mud under water.
     for (const pond of nearPonds) {
       const { out, shore } = aroundPond(pond, middle, radius);
       const below = pond.level - sum / 3; // under the water by this

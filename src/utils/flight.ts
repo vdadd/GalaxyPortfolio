@@ -5,12 +5,12 @@ const UP = new Vector3(0, 1, 0);
 // View planets from the front, a little above.
 const VIEW_DIR = new Vector3(0, 0.35, 1).normalize();
 
-// Trees and hills reach about 7 units above a planet's base radius
-// (a tall spruce on a hill). The flying camera stays at least this
+// Trees and hills reach about 9 units above a planet's base radius
+// (a canopy tree on a hill). The flying camera stays at least this
 // far above it:
-const CAMERA_CLEARANCE = 9;
+const CAMERA_CLEARANCE = 11;
 // And so does every puff of a cloud bank:
-const BANK_CLEARANCE = 7.5;
+const BANK_CLEARANCE = 9.5;
 // How far a cloud bank's puffs can spread from its center:
 export const BANK_REACH = 9;
 // How high a flight arcs above the straight line, as a share of

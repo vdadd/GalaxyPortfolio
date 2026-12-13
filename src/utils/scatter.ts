@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { fbm, makeRandom, noiseField } from "./noise";
+import { forestDepth } from "./forest";
 import { terrainHeight } from "./terrain";
 
 export type DecorKind =
@@ -9,6 +10,7 @@ export type DecorKind =
   | "birchTree"
   | "poplarTree"
   | "oakTree"
+  | "canopyTree"
   | "bush"
   | "rock"
   | "flower"
@@ -50,6 +52,11 @@ function smoothstep(from: number, to: number, x: number) {
 // Ground each kind needs to itself, in units (times its scale). Big
 // things keep apart; flowers and grass tufts are small enough to
 // skip the check.
+// Canopy trees grow this deep into old-growth woods and further.
+const CANOPY_FROM = 0.55;
+// A canopy tree's crown keeps this far past the edge of a clearing.
+const CROWN_MARGIN = 3.5;
+
 // Trees keep this much more between them, room to walk through.
 const WALK_ROOM = 0.8;
 
@@ -60,6 +67,8 @@ const FOOTPRINT: Record<DecorKind, number> = {
   birchTree: 0.6,
   poplarTree: 0.6,
   oakTree: 1.6,
+  // Only its trunk: crowns meet overhead.
+  canopyTree: 1.1,
   bush: 0.55,
   rock: 0.45,
   flower: 0,
@@ -104,10 +113,11 @@ export function scatterDecor(
     const field = noiseField(seed + layer * 1000);
     return fbm(field, dir.x * s, dir.y * s, dir.z * s, octaves);
   }
-  // How deep into a forest a spot is: 0 in the open, 1 deep inside.
-  // Well over half of each planet's open ground is woods.
-  const forest = (dir: Vector3) =>
-    smoothstep(-0.12, 0.02, map(1, 8, dir, 3));
+  const forest = (dir: Vector3) => forestDepth(dir, radius, seed);
+  // How deep into old-growth woods: part of each forest, by a map
+  // of its own.
+  const oldGrowth = (dir: Vector3) =>
+    forest(dir) * smoothstep(-0.02, 0.1, map(7, 10, dir, 2));
 
   /**
    * Try to put one item at `dir`. Returns false (and places nothing)
@@ -123,7 +133,9 @@ export function scatterDecor(
     // Distance between two spots on the sphere is about (angle
     // between them) x radius. Big things stay 2 units farther from
     // a clearing, since tall trees would reach over its edge.
-    const margin = reach > 0 ? 2 : 0;
+    // A canopy tree's crown spreads wider still, out over a house.
+    const margin =
+      kind === "canopyTree" ? CROWN_MARGIN : reach > 0 ? 2 : 0;
     const blocked = clearings.some(
       (c) => c.dir.angleTo(dir) * radius < c.reach + margin,
     );
@@ -169,17 +181,29 @@ export function scatterDecor(
 
   // Forests. A second, broader map splits them into pine stands and
   // leafy woods, and trees grow bigger toward a forest's middle.
-  // Pine stands are part tall spruces, more of them deep inside.
-  // Leafy woods mix round trees, the odd poplar and, deep inside,
+  // In old-growth woods first, the big canopy trees: trunks a few
+  // strides apart, their crowns meeting overhead. The rest of the
+  // forest grows up under and round them.
+  sprinkle(
+    0.5,
+    (dir) => smoothstep(CANOPY_FROM, 0.85, oldGrowth(dir)),
+    (dir) => place("canopyTree", dir, 0.9 + 0.25 * random(), random()),
+  );
+
+  // Pine stands are part tall spruces, more of them deeper in.
+  // Leafy woods mix round trees, the odd poplar and, further in,
   // big oaks, with birch groves where their own map says.
   sprinkle(1.2, forest, (dir, depth) => {
     const roll = random();
     let kind: DecorKind;
-    if (map(2, 18, dir, 2) > 0.08) {
+    if (oldGrowth(dir) > CANOPY_FROM) {
+      // Under the canopy, only small trees fit.
+      kind = roll < 0.6 ? "roundTree" : "pineTree";
+    } else if (map(2, 18, dir, 2) > 0.08) {
       kind = roll < 0.25 + 0.35 * depth ? "spruceTree" : "pineTree";
     } else if (map(6, 6, dir, 2) > 0.1) {
       kind = roll < 0.75 ? "birchTree" : "roundTree";
-    } else if (depth > 0.6 && roll < 0.18) {
+    } else if (depth > 0.3 && roll < 0.3) {
       kind = "oakTree";
     } else {
       kind = roll < 0.85 ? "roundTree" : "poplarTree";
