@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   Color,
+  BoxGeometry,
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
@@ -45,6 +46,50 @@ const pineCanopyShape = combine(
   new ConeGeometry(0.7, 1.0, 7).translate(0, 1.55, 0),
   new ConeGeometry(0.45, 0.8, 7).translate(0, 2.1, 0),
 );
+// A tall spruce: a slim trunk and five tiers, twice a pine's height.
+const spruceTrunkShape = new CylinderGeometry(0.09, 0.15, 1.3, 6).translate(0, 0.65, 0);
+const spruceCanopyShape = combine(
+  new ConeGeometry(1.0, 1.3, 7).translate(0, 1.25, 0),
+  new ConeGeometry(0.85, 1.2, 7).translate(0, 1.95, 0),
+  new ConeGeometry(0.68, 1.1, 7).translate(0, 2.6, 0),
+  new ConeGeometry(0.5, 1.0, 7).translate(0, 3.2, 0),
+  new ConeGeometry(0.3, 0.9, 7).translate(0, 3.8, 0),
+);
+// A birch: a tall, thin white trunk with dark marks, and a small
+// crown up top.
+const birchTrunkShape = new CylinderGeometry(0.06, 0.1, 2.7, 6).translate(0, 1.35, 0);
+const birchMarksShape = combine(
+  ...[0.35, 0.8, 1.2, 1.65, 2.05, 2.4].map((y, i) =>
+    new BoxGeometry(0.1, 0.035, 0.05)
+      .translate(0.065, y, 0)
+      .rotateY(i * 2.3),
+  ),
+);
+const birchCanopyShape = combine(
+  new IcosahedronGeometry(0.55, 1).scale(1, 1.3, 1).translate(0, 2.6, 0),
+  blob(0.42, 0.35, 2.3, 0.15),
+  blob(0.4, -0.3, 2.4, -0.2),
+  blob(0.36, 0.05, 3.1, 0.05),
+);
+// A poplar: a tall, narrow column of leaves on a short trunk.
+const poplarCanopyShape = combine(
+  new IcosahedronGeometry(0.6, 1).scale(1, 2.6, 1).translate(0, 2.2, 0),
+  new IcosahedronGeometry(0.4, 1).scale(1, 1.6, 1).translate(0.15, 3.3, 0.05),
+);
+// A big oak: a thick trunk with two boughs, under a broad, tall crown.
+const oakTrunkShape = combine(
+  new CylinderGeometry(0.22, 0.36, 1.9, 7).translate(0, 0.95, 0),
+  new CylinderGeometry(0.08, 0.14, 1.0, 5).translate(0, 0.5, 0).rotateZ(0.8).translate(0.1, 1.4, 0),
+  new CylinderGeometry(0.08, 0.14, 1.0, 5).translate(0, 0.5, 0).rotateZ(-0.7).translate(-0.1, 1.5, 0.1),
+);
+const oakCanopyShape = combine(
+  blob(1.1, 0, 2.6, 0),
+  blob(0.85, 0.95, 2.3, 0.3),
+  blob(0.85, -0.9, 2.35, -0.3),
+  blob(0.8, 0.2, 2.4, -0.95),
+  blob(0.75, -0.2, 2.4, 0.95),
+  blob(0.75, 0.1, 3.3, 0.1),
+);
 const bushShape = combine(blob(0.45, 0, 0.3, 0), blob(0.35, 0.35, 0.22, 0.1), blob(0.3, -0.3, 0.2, -0.12));
 const rockShape = new DodecahedronGeometry(0.4, 0).translate(0, 0.15, 0);
 // Three thin blades, each leaning out a little in a different direction.
@@ -62,12 +107,20 @@ const paint = (color: string) =>
   new MeshStandardMaterial({ color, flatShading: true, roughness: 0.9 });
 const tinted = paint("#ffffff");
 const bark = paint("#7a5232");
+const birchBark = paint("#ece6d8");
+const birchMark = paint("#3b3632");
 const stem = paint("#3f9a4a");
 
 const palette = (...hexes: string[]) => hexes.map((h) => new Color(h));
 const COLORS: Record<DecorKind, Color[]> = {
   roundTree: palette("#2f8f46", "#3a9a4a", "#2c7d40", "#48a84e"),
   pineTree: palette("#1f6f43", "#256f3a", "#2a7a4a"),
+  spruceTree: palette("#1b5a3c", "#215e44", "#185034", "#286848"),
+  // Now and then one's turned gold.
+  birchTree: palette("#9cc94f", "#b0d25a", "#8fbf4a", "#a6cc55", "#e0b83c"),
+  poplarTree: palette("#3f8f3f", "#4c9a40", "#367f3a"),
+  // And the odd oak's turned orange or red.
+  oakTree: palette("#2f7d3a", "#3a8a40", "#2a6e35", "#347a3c", "#d9822b", "#c4572e"),
   bush: palette("#3d9a46", "#4aa64a", "#58b04c"),
   rock: palette("#8a8f99", "#9aa0a8", "#7d838c"),
   tuft: palette("#4f9f3e", "#6fbf4f", "#3f8f3a"),
@@ -114,6 +167,10 @@ export function Decor({ planet }: { planet: PlanetData }) {
     const byKind: Record<DecorKind, Batch> = {
       roundTree: emptyBatch(),
       pineTree: emptyBatch(),
+      spruceTree: emptyBatch(),
+      birchTree: emptyBatch(),
+      poplarTree: emptyBatch(),
+      oakTree: emptyBatch(),
       bush: emptyBatch(),
       rock: emptyBatch(),
       flower: emptyBatch(),
@@ -127,18 +184,43 @@ export function Decor({ planet }: { planet: PlanetData }) {
       byKind[item.kind].matrices.push(new Matrix4().compose(position, quaternion, size));
       byKind[item.kind].colors.push(pick(COLORS[item.kind], item.variant));
     }
-    // Both tree kinds share one trunk shape, so their trunks go in one batch.
-    const trunks = [...byKind.roundTree.matrices, ...byKind.pineTree.matrices];
+    // Round trees, pines and poplars share one trunk shape, so their
+    // trunks go in one batch.
+    const trunks = [
+      ...byKind.roundTree.matrices,
+      ...byKind.pineTree.matrices,
+      ...byKind.poplarTree.matrices,
+    ];
     return { ...byKind, trunks };
   }, [planet]);
 
-  const { roundTree, pineTree, bush, rock, flower, tuft, trunks } = batches;
-  // 8 draw calls per planet, no matter how many plants and rocks it has.
+  const {
+    roundTree,
+    pineTree,
+    spruceTree,
+    birchTree,
+    poplarTree,
+    oakTree,
+    bush,
+    rock,
+    flower,
+    tuft,
+    trunks,
+  } = batches;
+  // 17 draw calls per planet, no matter how many plants and rocks it has.
   return (
     <>
       <Instanced geometry={trunkShape} material={bark} matrices={trunks} />
       <Instanced geometry={roundCanopyShape} material={tinted} {...roundTree} />
       <Instanced geometry={pineCanopyShape} material={tinted} {...pineTree} />
+      <Instanced geometry={spruceTrunkShape} material={bark} matrices={spruceTree.matrices} />
+      <Instanced geometry={spruceCanopyShape} material={tinted} {...spruceTree} />
+      <Instanced geometry={birchTrunkShape} material={birchBark} matrices={birchTree.matrices} />
+      <Instanced geometry={birchMarksShape} material={birchMark} matrices={birchTree.matrices} />
+      <Instanced geometry={birchCanopyShape} material={tinted} {...birchTree} />
+      <Instanced geometry={poplarCanopyShape} material={tinted} {...poplarTree} />
+      <Instanced geometry={oakTrunkShape} material={bark} matrices={oakTree.matrices} />
+      <Instanced geometry={oakCanopyShape} material={tinted} {...oakTree} />
       <Instanced geometry={bushShape} material={tinted} {...bush} />
       <Instanced geometry={rockShape} material={tinted} {...rock} />
       <Instanced geometry={tuftShape} material={tinted} {...tuft} />

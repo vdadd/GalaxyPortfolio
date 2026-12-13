@@ -5,6 +5,10 @@ import { terrainHeight } from "./terrain";
 export type DecorKind =
   | "roundTree"
   | "pineTree"
+  | "spruceTree"
+  | "birchTree"
+  | "poplarTree"
+  | "oakTree"
   | "bush"
   | "rock"
   | "flower"
@@ -46,9 +50,16 @@ function smoothstep(from: number, to: number, x: number) {
 // Ground each kind needs to itself, in units (times its scale). Big
 // things keep apart; flowers and grass tufts are small enough to
 // skip the check.
+// Trees keep this much more between them, room to walk through.
+const WALK_ROOM = 0.8;
+
 const FOOTPRINT: Record<DecorKind, number> = {
   roundTree: 1.0,
   pineTree: 0.8,
+  spruceTree: 0.9,
+  birchTree: 0.6,
+  poplarTree: 0.6,
+  oakTree: 1.6,
   bush: 0.55,
   rock: 0.45,
   flower: 0,
@@ -94,8 +105,9 @@ export function scatterDecor(
     return fbm(field, dir.x * s, dir.y * s, dir.z * s, octaves);
   }
   // How deep into a forest a spot is: 0 in the open, 1 deep inside.
+  // Well over half of each planet's open ground is woods.
   const forest = (dir: Vector3) =>
-    smoothstep(0.03, 0.15, map(1, 7, dir, 3));
+    smoothstep(-0.12, 0.02, map(1, 8, dir, 3));
 
   /**
    * Try to put one item at `dir`. Returns false (and places nothing)
@@ -117,8 +129,11 @@ export function scatterDecor(
     );
     if (blocked) return false;
     if (reach > 0) {
+      // Trees keep WALK_ROOM between them, so you can walk through
+      // a wood.
+      const room = kind.endsWith("Tree") ? WALK_ROOM : 0;
       const crowded = big.some(
-        (b) => b.dir.angleTo(dir) * radius < b.reach + reach,
+        (b) => b.dir.angleTo(dir) * radius < b.reach + reach + room,
       );
       if (crowded) return false;
       big.push({ dir, reach });
@@ -154,9 +169,36 @@ export function scatterDecor(
 
   // Forests. A second, broader map splits them into pine stands and
   // leafy woods, and trees grow bigger toward a forest's middle.
-  sprinkle(0.4, forest, (dir, depth) => {
-    const kind = map(2, 18, dir, 2) > 0.08 ? "pineTree" : "roundTree";
-    place(kind, dir, 0.8 + 0.5 * depth + 0.2 * random(), random());
+  // Pine stands are part tall spruces, more of them deep inside.
+  // Leafy woods mix round trees, the odd poplar and, deep inside,
+  // big oaks, with birch groves where their own map says.
+  sprinkle(1.2, forest, (dir, depth) => {
+    const roll = random();
+    let kind: DecorKind;
+    if (map(2, 18, dir, 2) > 0.08) {
+      kind = roll < 0.25 + 0.35 * depth ? "spruceTree" : "pineTree";
+    } else if (map(6, 6, dir, 2) > 0.1) {
+      kind = roll < 0.75 ? "birchTree" : "roundTree";
+    } else if (depth > 0.6 && roll < 0.18) {
+      kind = "oakTree";
+    } else {
+      kind = roll < 0.85 ? "roundTree" : "poplarTree";
+    }
+    place(kind, dir, 0.75 + 0.35 * depth + 0.15 * random(), random());
+  });
+
+  // And now and then a tree on its own, out in the meadows.
+  sprinkle(0.012, () => 1, (dir) => {
+    const roll = random();
+    const kind: DecorKind =
+      roll < 0.3
+        ? "oakTree"
+        : roll < 0.55
+          ? "poplarTree"
+          : roll < 0.8
+            ? "roundTree"
+            : "pineTree";
+    place(kind, dir, 0.9 + 0.3 * random(), random());
   });
 
   // Bushes: thickest along forest edges (they fill gaps between

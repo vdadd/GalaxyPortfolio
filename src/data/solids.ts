@@ -25,6 +25,10 @@ export const DECOR_SOLIDS: Partial<
 > = {
   roundTree: { radius: 1, top: 2.25 },
   pineTree: { radius: 0.85, top: 2.5 },
+  spruceTree: { radius: 0.9, top: 4.3 },
+  birchTree: { radius: 0.5, top: 3.5 },
+  poplarTree: { radius: 0.6, top: 4 },
+  oakTree: { radius: 1.4, top: 3.9 },
   bush: { radius: 0.6, top: 0.75 },
   rock: { radius: 0.4, top: 0.55 },
 };
