@@ -5,6 +5,10 @@ import {
   starsOn,
   type Planet,
 } from "../data/planets";
+import { LANDMARKS, footprintOf } from "../data/landmarks";
+import { NPCS, spotOf } from "../data/npcs";
+import { pathsFor } from "../data/paths";
+import { NPC_BODY } from "../data/solids";
 import { TOWNS, besideRoad, roadsOn } from "../data/town";
 import { viewPoint } from "./flight";
 import { groundRadius, seedFrom } from "./terrain";
@@ -18,6 +22,11 @@ export type Placement = { position: Vector3; quaternion: Quaternion };
 // In a town you land this far down the road from the star, so the
 // star isn't in the way of the camera behind you.
 const LANDING_IN_TOWN = 8;
+// Off a town, you land at least this far past the edge of anything
+// standing there.
+const LANDING_ROOM = 2;
+// How far round the planet (radians) to the spot you face then.
+const LOOK_AHEAD = 0.5;
 
 /**
  * The direction from the center of `planet` to its ground `along`
@@ -87,6 +96,52 @@ export function landingOn(planet: Planet, from: string | null) {
       town.plaza,
     );
     return { at, face: town.plaza };
+  }
+  // Elsewhere, land on a path on the side of the planet facing
+  // where you came from, facing on the way you were flying, so you
+  // fly straight in instead of round the planet to wherever the
+  // star is. Not by the star's pad, and not up against anything or
+  // anyone standing there.
+  if (source) {
+    const toward = new Vector3(...source.position)
+      .sub(new Vector3(...planet.position))
+      .normalize();
+    const starAt = new Vector3(...star.direction).normalize();
+    const things = [
+      ...(LANDMARKS[planet.id] ?? []).map((landmark) => ({
+        at: new Vector3(...landmark.direction).normalize(),
+        room: footprintOf(landmark) + LANDING_ROOM,
+      })),
+      ...NPCS.filter(
+        (npc) => npc.planet === planet.id && !("wander" in npc),
+      ).map((npc) => ({
+        at: spotOf(npc).position.clone().normalize(),
+        room: NPC_BODY.radius + LANDING_ROOM,
+      })),
+    ];
+    const apart = (a: Vector3, b: Vector3) => a.angleTo(b) * planet.radius;
+    let best: Vector3 | null = null;
+    for (const path of pathsFor(planet)) {
+      for (const point of path.points) {
+        if (best && point.dot(toward) <= best.dot(toward)) continue;
+        if (apart(point, starAt) < LANDING_FROM_STAR) continue;
+        if (things.some((t) => apart(point, t.at) < t.room)) continue;
+        best = point;
+      }
+    }
+    if (best) {
+      // Ahead: further round the planet, away from where you came.
+      const ahead = best
+        .clone()
+        .multiplyScalar(best.dot(toward))
+        .sub(toward)
+        .normalize();
+      const face = best
+        .clone()
+        .multiplyScalar(Math.cos(LOOK_AHEAD))
+        .addScaledVector(ahead, Math.sin(LOOK_AHEAD));
+      return { at: best.toArray() as Vec3, face: face.toArray() as Vec3 };
+    }
   }
   // Land on the side of the star facing where you came from, facing
   // the star, so you fly straight in to it.
