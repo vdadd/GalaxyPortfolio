@@ -10,6 +10,7 @@ const CADENCE = 4.4;
 const ARMS_DOWN = 0.22; // how far the arms hang out from the body
 const LONG_TIP = 1.15; // how far you tip forward in a long jump
 const LONG_MIDDLE = 0.6; // and round what height
+const CROUCH_DOWN = 0.3; // how far you squash down to spring
 
 /** Keep `x` between 0 and 1. */
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
@@ -48,6 +49,7 @@ export function useBodyMotion() {
     squash: 0, // + is squashed down, - is stretched tall
     squashSpeed: 0,
     long: 0, // 0 to 1: how far into the long jump pose
+    crouch: 0, // 0 to 1: how far down into the crouch before it
   });
 
   useFrame(({ clock }, delta) => {
@@ -59,6 +61,9 @@ export function useBodyMotion() {
     // middle (LONG_MIDDLE up), not your feet.
     s.long = ease(s.long, player.long ? 1 : 0, player.long ? 14 : 18, dt);
     const tip = s.long * LONG_TIP;
+    // Before it, a quick crouch: down low and leaning in, arms
+    // swung back, then up and out of it in a flash.
+    s.crouch = ease(s.crouch, player.crouching ? 1 : 0, player.crouching ? 45 : 25, dt);
     const pace = clamp01(Math.abs(speed) / RUN_SPEED); // 0 to 1
     const running = clamp01(pace * 2 - 1); // from half speed up
 
@@ -67,7 +72,10 @@ export function useBodyMotion() {
     if (onGround && !s.wasOnGround) {
       s.squashSpeed += clamp01(-s.lastClimb / 14) * 6;
     }
-    if (!onGround && s.wasOnGround && climb > 0) s.squashSpeed -= 3;
+    if (!onGround && s.wasOnGround && climb > 0) {
+      // Springing out of a crouch stretches you further.
+      s.squashSpeed -= player.long ? 6 : 3;
+    }
     s.squashSpeed += (-160 * s.squash - 14 * s.squashSpeed) * dt;
     const squash = s.squash + s.squashSpeed * dt;
     s.squash = Math.min(Math.max(squash, -0.2), 0.3);
@@ -90,15 +98,16 @@ export function useBodyMotion() {
     if (all) {
       const lift = 0.04 + 0.05 * running;
       all.position.y = bounce * pace * lift * ground;
-      all.rotation.x = s.lean + 0.1 * s.air + tip;
+      all.rotation.x = s.lean + 0.1 * s.air + tip + 0.4 * s.crouch;
       // Keep your middle where it was as you tip.
       all.position.y += LONG_MIDDLE * (1 - Math.cos(tip));
       all.position.z = -LONG_MIDDLE * Math.sin(tip);
       // Tip into a turn, like on a bike. Above 0 is a left turn,
       // which tips the top of you toward +x, your left.
       all.rotation.z = -turning * 0.08 * pace;
-      const wide = 1 + 0.5 * s.squash;
-      all.scale.set(wide, 1 - s.squash, wide);
+      const down = s.squash + CROUCH_DOWN * s.crouch;
+      const wide = 1 + 0.5 * down;
+      all.scale.set(wide, 1 - down, wide);
     }
 
     const top = upper.current;
@@ -142,7 +151,7 @@ export function useBodyMotion() {
       const jump = side < 0 ? -2.5 : 0.5;
       const flight = mix(-0.4, jump, rising);
       const spread = mix(1.1, 0.35, rising);
-      arm.rotation.x = mix(mix(walk, flight, s.air), -2.9, s.long);
+      arm.rotation.x = mix(mix(mix(walk, flight, s.air), -2.9, s.long), 0.9, s.crouch);
       arm.rotation.z = side * mix(mix(out, spread, s.air), 0.22, s.long);
     });
 

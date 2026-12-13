@@ -56,6 +56,9 @@ const JUMP = 7.5; // how fast you leave the ground, units per second
 // LONG_UP, with gravity eased to LONG_FLOAT of usual. In the air
 // you keep that speed.
 const LONG_FROM = 6.5;
+// First you crouch for LONG_CROUCH seconds, still running, then
+// spring.
+const LONG_CROUCH = 0.14;
 const LONG_SPEED = 14;
 const LONG_UP = 6.2;
 const LONG_FLOAT = 0.8;
@@ -101,6 +104,7 @@ type Body = {
   // Coming in to land: will the landing thud?
   coming: boolean;
   long: boolean; // in a long jump
+  crouch: number; // seconds left crouching before one; 0 if not
 };
 
 /**
@@ -123,6 +127,7 @@ function arrive(planet: Planet, from: string | null): Body {
     onGround: false,
     coming: false,
     long: false,
+    crouch: 0,
   };
 }
 
@@ -321,12 +326,25 @@ export function Player() {
     // Read the jump key every frame, so a press in midair is used
     // up instead of making you jump by itself after you land.
     const jump = wasPressed("jump");
-    if (jump && playing && b.onGround) {
+    if (jump && playing && b.onGround && b.crouch === 0) {
       const flatOut = isHeld("run") && b.speed > LONG_FROM;
-      b.long = flatOut && !REDUCE_MOTION;
-      b.climb = b.long ? LONG_UP : JUMP;
-      if (b.long) b.speed = LONG_SPEED;
-      b.onGround = false;
+      if (flatOut && !REDUCE_MOTION) {
+        b.crouch = LONG_CROUCH;
+      } else {
+        b.climb = JUMP;
+        b.onGround = false;
+      }
+    }
+    // Out of the crouch, spring into the long jump. (Run off an
+    // edge mid-crouch and there's nothing to spring off.)
+    if (b.crouch > 0) {
+      b.crouch = Math.max(b.crouch - dt, 0);
+      if (b.crouch === 0 && b.onGround) {
+        b.long = true;
+        b.climb = LONG_UP;
+        b.speed = LONG_SPEED;
+        b.onGround = false;
+      }
     }
     // Gravity pulls toward the planet's center, wherever you are.
     // Out of a flip, coming in to land, it pulls you down harder.
@@ -389,6 +407,7 @@ export function Player() {
     player.climb = b.climb;
     player.onGround = b.onGround;
     player.long = b.long;
+    player.crouching = b.crouch > 0;
   });
 
   return (
