@@ -10,7 +10,7 @@ import { GOLD, paint } from "./landmarks/materials";
 // warm, brighter than the lighting would make it.
 const IRON = paint("#262a3f");
 const FOOT = paint("#9a96a8");
-const GLASS = new MeshStandardMaterial({
+export const LANTERN_GLASS = new MeshStandardMaterial({
   color: "#fff1c4",
   emissive: "#ffc45c",
   emissiveIntensity: 3.2, // brighter than white, so lanterns glow
@@ -82,7 +82,7 @@ function Lamp() {
         <mesh material={GOLD} position={[0, 0.16, 0]}>
           <sphereGeometry args={[0.04, 6, 5]} />
         </mesh>
-        <mesh material={GLASS} position={[0, -0.14, 0]}>
+        <mesh material={LANTERN_GLASS} position={[0, -0.14, 0]}>
           <cylinderGeometry args={[0.14, 0.1, 0.3, 6]} />
         </mesh>
         <mesh material={IRON} position={[0, -0.32, 0]}>

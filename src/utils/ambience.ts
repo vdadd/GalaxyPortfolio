@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { PLANETS } from "../data/planets";
 import { player, useTravel } from "../store";
+import { sky } from "./dayNight";
 import { forestDepth } from "./forest";
 import { envelope, noiseBuffer, soundOut } from "./sfx";
 import { seedFrom } from "./terrain";
@@ -11,6 +12,9 @@ import { seedFrom } from "./terrain";
  *  - leaves rustling in it, more in the woods
  *  - now and then a bird, singing from somewhere off to one side;
  *    deep in the woods, many more of them
+ *  - at night (see dayNight.ts) the birds go quiet, the wind calms,
+ *    and crickets chirp all round instead, with now and then the
+ *    soft hoot of an owl
  * It stays silent on the title screen and fades in once you press
  * start. Kept very quiet: it's there to be felt more than heard.
  * Call updateAmbience every frame (Soundscape does).
@@ -35,6 +39,23 @@ const BIRDS_WOODS = 4;
 const BIRD = 0.05;
 // How often to check how deep in the woods you are, in seconds.
 const LOOK = 0.25;
+// At night the wind drops to this share of its daytime strength.
+const NIGHT_WIND = 0.7;
+// How loud one cricket's chirp is. They chirp steadily, so softer
+// than a bird, which only sings now and then.
+const CRICKET = 0.014;
+// The crickets round you: each its own pitch (Hz), seconds between
+// chirps, pulses per chirp, and where it sits left to right. One is
+// a tree cricket, trilling in long runs of pulses instead.
+const CRICKETS = [
+  { pitch: 4300, every: 0.62, pulses: 3, pan: -0.7 },
+  { pitch: 4950, every: 0.47, pulses: 2, pan: 0.55 },
+  { pitch: 3900, every: 0.9, pulses: 4, pan: 0.15 },
+  { pitch: 5400, every: 2.6, pulses: 14, pan: -0.25 },
+];
+// Seconds between owl hoots, roughly; and how loud.
+const OWL_EVERY = 40;
+const OWL = 0.03;
 
 type Bed = {
   audio: AudioContext;
@@ -45,6 +66,17 @@ type Bed = {
   windTone2: BiquadFilterNode;
   leaves: GainNode;
   sources: AudioBufferSourceNode[];
+  crickets: Cricket[];
+};
+
+// One cricket: where its chirps go (already placed left or right),
+// and when its next chirp is due, in the audio clock's seconds.
+type Cricket = {
+  input: AudioNode;
+  pitch: number;
+  every: number;
+  pulses: number;
+  next: number;
 };
 
 let bed: Bed | null = null;
@@ -53,12 +85,13 @@ let woods = 0; // 0 in the open to 1 deep in the woods, smoothed
 let woodsWant = 0;
 let looked = 0; // when we last checked
 let birdWait = 4; // seconds until the next bird
+let owlWait = 15; // seconds until the next owl, at night
 const dir = new Vector3();
 const center = new Vector3();
 let tuned = 0; // when we last turned the knobs
 
 // Counted, so you can check from the console that it's working.
-export const ambienceStats = { birds: 0, woods: 0, level: 0 };
+export const ambienceStats = { birds: 0, crickets: 0, owls: 0, woods: 0, level: 0 };
 
 /** A random number from `a` to `b`. */
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -105,8 +138,20 @@ function makeBed(a: AudioContext, out: AudioNode): Bed {
   leafTone.connect(soften).connect(leaves).connect(level);
 
   const sources = [loop(a, windTone), loop(a, leafTone)];
+
+  // Crickets: each one set to its own side, a little muffled, as if
+  // in the grass a few steps away.
+  const crickets = CRICKETS.map((c) => {
+    const pan = a.createStereoPanner();
+    pan.pan.value = c.pan;
+    const air = a.createBiquadFilter();
+    air.type = "lowpass";
+    air.frequency.value = 7000;
+    air.connect(pan).connect(level);
+    return { input: air, pitch: c.pitch, every: c.every, pulses: c.pulses, next: a.currentTime + Math.random() };
+  });
   return {
-    audio: a, level, fadingTo: 0, wind, windTone, windTone2, leaves, sources,
+    audio: a, level, fadingTo: 0, wind, windTone, windTone2, leaves, sources, crickets,
   };
 }
 
@@ -271,27 +316,33 @@ export function updateAmbience(dt: number) {
     tune(b, now, flying);
   }
   birds(a, b, dt, flying);
+  crickets(a, b, flying);
+  owls(a, b, dt, flying);
 }
 
 /** Turn the wind and leaves up or down for this moment. */
 function tune(b: Bed, now: number, flying: boolean) {
   const g = gust(clock);
-  const wind = WIND * (0.45 + 0.55 * g) * (1 - 0.25 * woods);
+  // Calmer at night: quieter, and a little lower.
+  const calm = 1 - (1 - NIGHT_WIND) * sky.night;
+  const wind = WIND * (0.45 + 0.55 * g) * (1 - 0.25 * woods) * calm;
+  const tone = (WIND_LOW + WIND_RISE * g) * (0.85 + 0.15 * calm);
   b.wind.gain.setTargetAtTime(wind, now, 0.4);
-  b.windTone.frequency.setTargetAtTime(WIND_LOW + WIND_RISE * g, now, 0.4);
-  b.windTone2.frequency.setTargetAtTime((WIND_LOW + WIND_RISE * g) * 1.6, now, 0.4);
-  const rustle = LEAVES * (0.2 + 0.8 * woods) * g * g;
+  b.windTone.frequency.setTargetAtTime(tone, now, 0.4);
+  b.windTone2.frequency.setTargetAtTime(tone * 1.6, now, 0.4);
+  const rustle = LEAVES * (0.2 + 0.8 * woods) * g * g * calm;
   b.leaves.gain.setTargetAtTime(flying ? 0 : rustle, now, 0.4);
 }
 
 /**
  * Birds: now and then in the open, often in the woods. None in
- * flight. Sometimes another bird answers from elsewhere.
+ * flight. Sometimes another bird answers from elsewhere. As night
+ * falls, fewer and fewer of them sing, and none at all at night.
  */
 function birds(a: AudioContext, b: Bed, dt: number, flying: boolean) {
   if (flying) return;
   birdWait -= dt;
-  if (birdWait <= 0) {
+  if (birdWait <= 0 && Math.random() >= sky.night) {
     const now = a.currentTime;
     sing(a, b.level, now + 0.02);
     ambienceStats.birds++;
@@ -299,7 +350,100 @@ function birds(a: AudioContext, b: Bed, dt: number, flying: boolean) {
       sing(a, b.level, now + between(0.8, 1.6));
       ambienceStats.birds++;
     }
+  }
+  if (birdWait <= 0) {
     const wait = BIRDS_OPEN + (BIRDS_WOODS - BIRDS_OPEN) * woods;
     birdWait = wait * between(0.6, 1.4);
   }
+}
+
+/**
+ * One cricket's chirp at `when`: a few very short, high pulses in
+ * quick succession ("tri-tri-trit"), all from one tone switched on
+ * and off, so a chirp costs only two sound nodes.
+ */
+function chirrup(a: AudioContext, c: Cricket, when: number, level: number) {
+  const tone = a.createOscillator();
+  tone.type = "sine";
+  // Each chirp a hair higher or lower, as real ones are.
+  tone.frequency.value = c.pitch * between(0.985, 1.015);
+  const gate = a.createGain();
+  gate.gain.value = 0;
+  gate.gain.setValueAtTime(0, when);
+  // Trills pulse faster than chirps.
+  const gap = c.pulses > 6 ? 0.032 : 0.05;
+  const pulse = c.pulses > 6 ? 0.016 : 0.022;
+  for (let i = 0; i < c.pulses; i++) {
+    const at = when + i * gap;
+    // Trills swell in and fade out across their run.
+    const swell = c.pulses > 6 ? Math.sin(((i + 0.5) / c.pulses) * Math.PI) : 1;
+    gate.gain.setTargetAtTime(level * swell, at, 0.003);
+    gate.gain.setTargetAtTime(0, at + pulse, 0.004);
+  }
+  const end = when + c.pulses * gap + 0.05;
+  tone.connect(gate).connect(c.input);
+  tone.start(when);
+  tone.stop(end);
+}
+
+/**
+ * Crickets at night, each chirping in its own steady rhythm from its
+ * own side, resting now and then. Fading in as night falls; none by
+ * day or in flight. Chirps are set up a moment ahead of time, so
+ * the rhythm stays even whatever the frame rate.
+ */
+function crickets(a: AudioContext, b: Bed, flying: boolean) {
+  const now = a.currentTime;
+  // Loud only once it's properly dark.
+  const dark = Math.min(Math.max((sky.night - 0.35) / 0.5, 0), 1);
+  const level = flying ? 0 : CRICKET * dark;
+  for (const c of b.crickets) {
+    // Fallen behind (the tab was hidden, say)? Start again from now.
+    if (c.next < now) c.next = now + between(0.05, c.every);
+    while (c.next < now + 0.25) {
+      if (level > 0.0005) {
+        chirrup(a, c, c.next, level * between(0.7, 1));
+        ambienceStats.crickets++;
+      }
+      // Steady, but not like a metronome; and now and then a rest.
+      c.next += c.every * between(0.9, 1.1);
+      if (Math.random() < 0.05) c.next += between(2, 6);
+    }
+  }
+}
+
+/**
+ * Now and then, deep in the night, an owl: a soft low "hoo... hoo-hoo"
+ * from somewhere off to one side, farther off out in the open.
+ */
+function owls(a: AudioContext, b: Bed, dt: number, flying: boolean) {
+  if (flying || sky.night < 0.8) return;
+  owlWait -= dt;
+  if (owlWait > 0) return;
+  owlWait = OWL_EVERY * between(0.6, 1.5);
+  const when = a.currentTime + 0.05;
+  const pan = a.createStereoPanner();
+  pan.pan.value = between(-0.8, 0.8);
+  const air = a.createBiquadFilter();
+  air.type = "lowpass";
+  air.frequency.value = 900;
+  air.connect(pan).connect(b.level);
+  const level = OWL * (0.6 + 0.4 * woods);
+  const pitch = between(0.9, 1.1);
+  // One long hoot, then two shorter ones a beat later.
+  const hoots = [
+    [0, 0.55],
+    [0.85, 0.22],
+    [1.15, 0.4],
+  ];
+  for (const [at, length] of hoots) {
+    const tone = a.createOscillator();
+    tone.type = "sine";
+    tone.frequency.setValueAtTime(400 * pitch, when + at);
+    tone.frequency.exponentialRampToValueAtTime(340 * pitch, when + at + length);
+    tone.connect(envelope(a, when + at, level, 0.07, length)).connect(air);
+    tone.start(when + at);
+    tone.stop(when + at + length + 0.02);
+  }
+  ambienceStats.owls++;
 }

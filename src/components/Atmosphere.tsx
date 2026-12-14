@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "three";
 import type { Planet } from "../data/planets";
+import { sky } from "../utils/dayNight";
 import { tickGround } from "../utils/groundMaterial";
 
 // The air reaches this far out, as a share of the planet's radius:
@@ -31,6 +32,16 @@ const SUN = new Vector3(0.5, 0.8, 0.6).normalize();
 // needs both ends to stand out against it.
 const INNER = new Color("#f2fbff");
 const OUTER = new Color("#3a8cf0");
+// At sunset and sunrise the air glows warm: peach near the ground,
+// pink farther out.
+const DUSK_INNER = new Color("#ffe1c4");
+const DUSK_OUTER = new Color("#ff7fa8");
+// At night the planets glow like magic against the stars: bright
+// teal-cyan near the ground, fading out into violet.
+const NIGHT_INNER = new Color("#7fe8f6");
+const NIGHT_OUTER = new Color("#8a4dff");
+// How much stronger the glow is at full night.
+const NIGHT_BOOST = 0.25;
 // The camera starts to lose the glow this many radii from the
 // middle, and it's gone by FADE_IN: down by the ground, the air
 // shouldn't haze over what you're looking at.
@@ -47,6 +58,9 @@ const BALL = new SphereGeometry(1, 64, 32);
  * the flights between planets); it fades away as the camera comes
  * down to the ground.
  *
+ * It changes with the time of day (see dayNight.ts): warm pink and
+ * peach at sunset, a stronger, even teal and violet glow at night.
+ *
  * It also ticks the clock that moves the cloud shadows across the
  * ground (see groundMaterial.ts).
  */
@@ -57,6 +71,7 @@ export function Atmosphere({ planet }: { planet: Planet }) {
 
   useFrame(({ clock, camera }) => {
     tickGround(clock.elapsedTime);
+    followTimeOfDay(material);
     const ball = mesh.current;
     if (!ball) return;
     const middle: Vector3 = material.uniforms.middle.value;
@@ -80,6 +95,14 @@ export function Atmosphere({ planet }: { planet: Planet }) {
   );
 }
 
+/** Colour the air for the time of day: from day toward dusk, then night. */
+function followTimeOfDay(material: ShaderMaterial) {
+  const u = material.uniforms;
+  u.inner.value.copy(INNER).lerp(DUSK_INNER, sky.dusk).lerp(NIGHT_INNER, sky.night);
+  u.outer.value.copy(OUTER).lerp(DUSK_OUTER, sky.dusk).lerp(NIGHT_OUTER, sky.night);
+  u.night.value = sky.night;
+}
+
 function makeAirMaterial(radius: number) {
   return new ShaderMaterial({
     uniforms: UniformsUtils.merge([
@@ -91,8 +114,10 @@ function makeAirMaterial(radius: number) {
         lift: { value: radius * LIFT },
         thin: { value: radius * THIN },
         sun: { value: SUN },
-        inner: { value: INNER },
-        outer: { value: OUTER },
+        // Copies: each planet's air sets its own each frame.
+        inner: { value: INNER.clone() },
+        outer: { value: OUTER.clone() },
+        night: { value: 0 },
         fadeOut: { value: radius * FADE_OUT },
         fadeIn: { value: radius * FADE_IN },
       },
@@ -133,6 +158,7 @@ uniform float thin;
 uniform vec3 sun;
 uniform vec3 inner;
 uniform vec3 outer;
+uniform float night; // 0 by day, 1 at night
 uniform float fadeOut;
 uniform float fadeIn;
 varying vec3 vWorld;
@@ -159,7 +185,9 @@ void main() {
   // side but never quite gone, as the sky scatters light round.
   vec3 up = miss > 0.0001 ? outward / miss : vec3(0.0, 1.0, 0.0);
   float day = smoothstep(-0.55, 0.75, dot(up, sun));
-  glow *= 0.25 + 0.75 * day;
+  // At night the glow is the planet's own magic, not sunlight, so
+  // it wraps most of the way round.
+  glow *= mix(0.25 + 0.75 * day, 0.6 + 0.4 * day, night);
 
   // A little brighter where you look toward the sun through it.
   float toSun = max(dot(look, sun), 0.0);
@@ -167,6 +195,12 @@ void main() {
 
   // Pale near the planet, deeper blue farther out.
   vec3 colour = mix(outer, inner, exp2(-max(height - lift, 0.0) / (thin * 0.45)));
+  // Brighter at night: a little over white near the ground, so the
+  // bloom gives it a soft halo. Against the dark sky it stands out
+  // far more than by day anyway, so it's a touch thinner, to keep
+  // the trees at the planet's edge from washing out.
+  colour *= 1.0 + ${NIGHT_BOOST.toFixed(2)} * night;
+  glow *= 1.0 - 0.15 * night;
 
   // Fade away as the camera comes in close.
   float far = length(toMiddle);

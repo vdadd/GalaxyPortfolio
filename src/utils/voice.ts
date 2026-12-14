@@ -1,3 +1,4 @@
+import { useTravel } from "../store";
 import type { Npc } from "../data/npcs";
 
 /**
@@ -169,7 +170,9 @@ export function say(
     }
     line.pitch = Math.min(Math.max(pitch + how.pitch, 0.1), 2);
     line.rate = rate * how.rate;
-    line.volume = how.volume;
+    // The volume slider turns the voices down too.
+    const { volume } = useTravel.getState();
+    line.volume = how.volume * volume * volume;
     if (onWord) {
       line.onstart = () => onWord(phrase.at);
       line.onboundary = (e) => {

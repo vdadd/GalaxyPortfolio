@@ -14,13 +14,22 @@ let noise: AudioBuffer | null = null;
 // (three times this "time constant"), quick but without a click.
 const MUTE_FADE = 0.04;
 
+/**
+ * How loud the master should be. The slider's 0 to 1 is squared, so
+ * it feels even to the ear: halfway along sounds about half as loud.
+ */
+function loudness() {
+  const { muted, volume } = useTravel.getState();
+  return muted ? 0 : volume * volume;
+}
+
 /** Make the context and its master volume, the first time. */
 function make() {
   if (audio) return audio;
   if (typeof AudioContext === "undefined") return null;
   audio = new AudioContext();
   master = audio.createGain();
-  master.gain.value = useTravel.getState().muted ? 0 : 1;
+  master.gain.value = loudness();
   master.connect(audio.destination);
   return audio;
 }
@@ -44,13 +53,15 @@ if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", onVisibility);
 }
 
-// Muting fades everything out; unmuting fades it back in.
+// Muting fades everything out; unmuting fades it back in. Moving the
+// volume slider glides there the same way.
 const unsubscribe = useTravel.subscribe((state, before) => {
-  if (state.muted === before.muted || !audio || !master) return;
+  if (state.muted === before.muted && state.volume === before.volume) return;
+  if (!audio || !master) return;
   const now = audio.currentTime;
   master.gain.cancelScheduledValues(now);
   master.gain.setValueAtTime(master.gain.value, now);
-  master.gain.setTargetAtTime(state.muted ? 0 : 1, now, MUTE_FADE);
+  master.gain.setTargetAtTime(loudness(), now, MUTE_FADE);
 });
 
 // While editing, Vite swaps this file for a new copy: close the old
@@ -71,7 +82,7 @@ if (import.meta.hot) {
  */
 export function soundOut() {
   if (!audio || !master) return null;
-  if (useTravel.getState().muted) return null;
+  if (loudness() === 0) return null;
   if (audio.state !== "running") {
     // Not woken up yet? Try again (it takes a moment).
     if (audio.state === "suspended" && !document.hidden) void audio.resume();

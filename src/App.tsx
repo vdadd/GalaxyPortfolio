@@ -14,6 +14,8 @@ import { TitleCard } from "./components/TitleCard";
 import { VoiceToggle } from "./components/VoiceToggle";
 import { SunLight } from "./components/SunLight";
 import { Effects } from "./components/Effects";
+import { DayNight } from "./components/DayNight";
+import { TimeToggle } from "./components/TimeToggle";
 
 export default function App() {
   // A white cover over the whole screen, labels included, that fades
@@ -39,6 +41,7 @@ export default function App() {
         dpr={[1, 1.75]}
         gl={{ antialias: false, stencil: false, powerPreference: "high-performance" }}
       >
+        <DayNight />
         <SunnySky />
         <SunLight />
         <Haze />
@@ -60,6 +63,7 @@ export default function App() {
       <Dialogue />
       <TitleCard />
       <VoiceToggle />
+      <TimeToggle />
     </>
   );
 }

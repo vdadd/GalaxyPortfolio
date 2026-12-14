@@ -631,3 +631,70 @@ html, body, #root {
   color: #2a1d10;
   box-shadow: 0 2px 0 #8a6a3a;
 }
+
+/* The day/night button sits under the sound button. */
+.time-toggle {
+  top: 58px;
+}
+
+/* The sound button and the volume slider, side by side in the corner. */
+.sound-panel {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sound-panel .voice-toggle {
+  position: static;
+}
+/* The slider sits in a little parchment pill of its own. Its track
+   fills with red up to the handle (--fill, set from the volume). */
+.volume-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 120px;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid #8a6a3a;
+  border-radius: 12px;
+  background: #f3e6c4;
+  box-shadow: 0 3px 0 #8a6a3a;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.volume-slider:focus-visible {
+  outline: 3px solid #7a1c22;
+  outline-offset: 2px;
+}
+.volume-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #b8323a var(--fill), #d9c79c var(--fill));
+  box-shadow: inset 0 1px 2px rgba(60, 35, 10, 0.45);
+}
+.volume-slider::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #b8323a var(--fill), #d9c79c var(--fill));
+}
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border: 2px solid #5a3d1c;
+  border-radius: 50%;
+  background: #f2c14e;
+  box-shadow: 0 2px 0 #5a3d1c;
+}
+.volume-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #5a3d1c;
+  border-radius: 50%;
+  background: #f2c14e;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
+  Color,
   DirectionalLight,
   Matrix4,
   Mesh,
@@ -10,6 +11,7 @@ import {
   type Material,
 } from "three";
 import { isCloseUp, player, useTravel } from "../store";
+import { sky } from "../utils/dayNight";
 
 // The sun's direction, from the ground toward the sun. It matches
 // the sun painted in the sky (SUN_POSITION in SunnySky.tsx).
@@ -37,12 +39,19 @@ const SHADOW_STRENGTH = 0.62;
 // they don't melt into the shade (the "rim" in three-point lighting).
 const RIM_DIRECTION = new Vector3(-0.6, 0.25, -0.75).normalize();
 
+const SUNLIGHT = new Color("#fff3d6");
+const GOLDEN = new Color("#ffad6b");
+const MOONLIGHT = new Color("#a9bcff");
+const RIM = new Color("#bcd8ff");
+const RIM_NIGHT = new Color("#6fd8ff");
+
 /**
  * The sun: warm light from one side, casting soft shadows near you.
  * Also turns shadows on for every solid thing in the scene.
  */
 export function SunLight() {
   const sun = useRef<DirectionalLight>(null);
+  const rim = useRef<DirectionalLight>(null);
   const middle = useRef(new Vector3());
   const box = useRef(NEAR_BOX);
   const scene = useThree((s) => s.scene);
@@ -60,6 +69,17 @@ export function SunLight() {
   useFrame(({ camera, controls }, delta) => {
     const light = sun.current;
     if (!light) return;
+    // By day, warm sunlight; golden and lower at sunset; at night,
+    // cool silver moonlight from the same side, dimmer, with fainter
+    // shadows. The rim light turns a magical blue at night.
+    const { night, dusk } = sky;
+    light.color.copy(SUNLIGHT).lerp(GOLDEN, dusk).lerp(MOONLIGHT, night);
+    light.intensity = 2.6 - 0.6 * dusk - 1.55 * night;
+    light.shadow.intensity = SHADOW_STRENGTH - 0.2 * night;
+    if (rim.current) {
+      rim.current.color.copy(RIM).lerp(RIM_NIGHT, night);
+      rim.current.intensity = 0.45 + 0.5 * night;
+    }
     // What the shadows should centre on: you, once you're on a
     // planet; otherwise wherever the camera is looking.
     const target = (controls as unknown as { target?: Vector3 } | null)?.target;
@@ -105,7 +125,7 @@ export function SunLight() {
         shadow-radius={3}
         shadow-intensity={SHADOW_STRENGTH}
       />
-      <directionalLight position={RIM_DIRECTION.clone().multiplyScalar(100)} color="#bcd8ff" intensity={0.45} />
+      <directionalLight ref={rim} position={RIM_DIRECTION.clone().multiplyScalar(100)} color="#bcd8ff" intensity={0.45} />
       <ShadowCasters />
     </>
   );

@@ -1,4 +1,5 @@
 import { Color, MeshStandardMaterial, Vector3 } from "three";
+import { sky } from "../utils/dayNight";
 
 /**
  * The look of every pond's water, worked out on the graphics card
@@ -10,6 +11,10 @@ import { Color, MeshStandardMaterial, Vector3 } from "three";
  *  - ripples that wander across it, and little points of sunlight
  *    that glint and twinkle on them
  *  - a soft band of white foam along the shore, breathing in and out
+ *  - it follows the time of day (see dayNight.ts): the mirrored sky
+ *    turns peach and lavender at sunset and deep starry navy at
+ *    night, the sun's glints become the moon's soft silver ones,
+ *    and a few stars twinkle in the reflection
  *
  * Each point of the water's shape carries a `depth`: how deep the
  * water is right there (see makeWater in Water.tsx).
@@ -18,24 +23,77 @@ import { Color, MeshStandardMaterial, Vector3 } from "three";
 // Little waves: each point bobs up and down by up to RIPPLE units.
 export const RIPPLE = 0.035;
 
-// The sun's way, as in SunnySky.tsx.
+// The sun's way, as in SunnySky.tsx. At night the moon hangs in the
+// same spot, so its glints come from the same way.
 const SUN = new Vector3(0.5, 0.8, 0.6).normalize();
-// The sky the water mirrors (as in SunnySky.tsx).
+// The sky the water mirrors (as in SunnySky.tsx): overhead, at the
+// horizon and below it. By day...
 const ZENITH = new Color("#3f97ec");
 const HORIZON = new Color("#d9f3ff");
 const NADIR = new Color("#7cc4f5");
-// The water's own colour: deep, middling and shallow.
+// ...at sunset and sunrise (lavender overhead, peach low down)...
+const DUSK_ZENITH = new Color("#7b74d6");
+const DUSK_HORIZON = new Color("#ffb37a");
+const DUSK_NADIR = new Color("#c98fa8");
+// ...and at night: the deep navy of space, a little bluer low down.
+const NIGHT_ZENITH = new Color("#0a1440");
+const NIGHT_HORIZON = new Color("#1b2f6e");
+const NIGHT_NADIR = new Color("#13245a");
+// The water's own colour: deep, middling and shallow. By day...
 const DEEP = new Color("#1f6fc0");
 const MIDDLE = new Color("#2f98d8");
 const SHALLOW = new Color("#56cfd9");
+// ...and at night: deep navy and teal, still light enough to read
+// as water in the moonlight.
+const NIGHT_DEEP = new Color("#0e2f6a");
+const NIGHT_MIDDLE = new Color("#16508a");
+const NIGHT_SHALLOW = new Color("#1f7f8c");
 const FOAM = new Color("#f4fbff");
+const NIGHT_FOAM = new Color("#9fb8e0");
+// The glints: warm sunlight by day, a little over white so they
+// catch the bloom; golden at sunset; soft cool silver from the moon
+// at night. (Plain numbers here are already linear light.)
+const SUN_GLINT = new Color(1.0, 0.96, 0.86);
+const DUSK_GLINT = new Color(1.0, 0.68, 0.42);
+const MOON_GLINT = new Color(0.62, 0.72, 0.95);
 
-// The time the waves move by, in seconds: shared by every pond.
+// The numbers the shader reads, shared by every pond and changed
+// with the time of day in tickWater.
 const clock = { value: 0 };
+const night = { value: 0 };
+const skyTop = { value: ZENITH.clone() };
+const skyEdge = { value: HORIZON.clone() };
+const skyBottom = { value: NADIR.clone() };
+const deepWater = { value: DEEP.clone() };
+const middleWater = { value: MIDDLE.clone() };
+const shallowWater = { value: SHALLOW.clone() };
+const foamColour = { value: FOAM.clone() };
+const glintColour = { value: SUN_GLINT.clone() };
 
-/** Set the water's clock: call once a frame with the time now. */
+/** Blend `out` from day to dusk to night colours. */
+function blend(out: Color, day: Color, dusk: Color | null, dark: Color) {
+  out.copy(day);
+  if (dusk) out.lerp(dusk, sky.dusk);
+  return out.lerp(dark, sky.night);
+}
+
+/**
+ * Set the water's clock: call once a frame with the time now. It
+ * also brings the water's colours round to the time of day.
+ */
 export function tickWater(seconds: number) {
+  // Every pond calls this; once a frame is enough.
+  if (clock.value === seconds) return;
   clock.value = seconds;
+  night.value = sky.night;
+  blend(skyTop.value, ZENITH, DUSK_ZENITH, NIGHT_ZENITH);
+  blend(skyEdge.value, HORIZON, DUSK_HORIZON, NIGHT_HORIZON);
+  blend(skyBottom.value, NADIR, DUSK_NADIR, NIGHT_NADIR);
+  blend(deepWater.value, DEEP, null, NIGHT_DEEP);
+  blend(middleWater.value, MIDDLE, null, NIGHT_MIDDLE);
+  blend(shallowWater.value, SHALLOW, null, NIGHT_SHALLOW);
+  blend(foamColour.value, FOAM, null, NIGHT_FOAM);
+  blend(glintColour.value, SUN_GLINT, DUSK_GLINT, MOON_GLINT);
 }
 
 function makeWaterMaterial() {
@@ -48,14 +106,16 @@ function makeWaterMaterial() {
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.waterTime = clock;
+    shader.uniforms.night = night;
     shader.uniforms.sunWay = { value: SUN };
-    shader.uniforms.skyTop = { value: ZENITH };
-    shader.uniforms.skyEdge = { value: HORIZON };
-    shader.uniforms.skyBottom = { value: NADIR };
-    shader.uniforms.deepWater = { value: DEEP };
-    shader.uniforms.middleWater = { value: MIDDLE };
-    shader.uniforms.shallowWater = { value: SHALLOW };
-    shader.uniforms.foamColour = { value: FOAM };
+    shader.uniforms.skyTop = skyTop;
+    shader.uniforms.skyEdge = skyEdge;
+    shader.uniforms.skyBottom = skyBottom;
+    shader.uniforms.deepWater = deepWater;
+    shader.uniforms.middleWater = middleWater;
+    shader.uniforms.shallowWater = shallowWater;
+    shader.uniforms.foamColour = foamColour;
+    shader.uniforms.glintColour = glintColour;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_TOP}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${BOB}`)
@@ -102,6 +162,8 @@ vUp = normalize(mat3(modelMatrix) * position);
 
 const FRAGMENT_TOP = /* glsl */ `
 uniform float waterTime;
+uniform float night; // 0 by day, 1 at night
+uniform vec3 glintColour;
 uniform vec3 sunWay;
 uniform vec3 skyTop;
 uniform vec3 skyEdge;
@@ -142,11 +204,20 @@ vec3 waveSlope(vec3 p, vec3 k, float speed, float height, float pixel) {
   return k * (height * keep * cos(dot(k, p) + speed * waterTime));
 }
 // The sky's colour looking along \`way\`, as SunnySky paints it.
+// At night, faint teal and violet clouds of the starry sky drift
+// through it too.
 vec3 skyAlong(vec3 way) {
   float y = way.y;
-  return y >= 0.0
+  vec3 colour = y >= 0.0
     ? mix(skyEdge, skyTop, pow(y, 0.6))
     : mix(skyEdge, skyBottom, pow(-y, 0.6));
+  if (night > 0.0) {
+    float cloud = smoothstep(0.45, 0.85, waterNoise(way * 2.2 + 4.0));
+    float hue = waterNoise(way * 1.3 - 2.0);
+    vec3 nebula = mix(vec3(0.02, 0.16, 0.18), vec3(0.09, 0.04, 0.2), hue);
+    colour += nebula * cloud * night;
+  }
+  return colour;
 }
 // Worked out in one step and used in later ones.
 float wFoam;
@@ -256,9 +327,37 @@ const SKY_AND_GLINTS = /* glsl */ `
   // A softer, steadier sun path on the ripples too.
   float sheen = pow(max(dot(mirrored, sunWay), 0.0), 120.0) * 0.25;
   float lit = smoothstep(0.0, 0.25, sunUp) * (1.0 - wFoam);
-  // A little over white, so the glints just catch the bloom.
-  vec3 sunColour = vec3(1.0, 0.96, 0.86);
-  outgoingLight += sunColour * (sharp * 2.2 + sheen) * lit;
+  // By day the glints are sharp and a little over white, so they
+  // just catch the bloom; the moon's are softer, wider and dimmer.
+  float moonSharp = pow(aim, 140.0) * twinkle * point * nearPath;
+  sharp = mix(sharp * 2.2, moonSharp * 1.1, night);
+  sheen *= 1.0 - 0.3 * night;
+  outgoingLight += glintColour * (sharp + sheen) * lit;
   diffuseColor.a = max(diffuseColor.a, min(sharp + sheen, 1.0) * lit);
+
+  // Stars mirrored in the water at night: a few points in the sky
+  // (picked by chance from a grid of directions), twinkling. Looked
+  // up along a calmer surface than the ripples, so they shimmer a
+  // little instead of scattering into noise.
+  if (night > 0.0) {
+    vec3 calm = reflect(-toEye, normalize(mix(up, wNormal, 0.15)));
+    vec3 q = calm * 14.0;
+    vec3 starCell = floor(q);
+    float s1 = waterHash(starCell + 5.3);
+    float s2 = waterHash(starCell + 11.9);
+    // About one cell in twenty holds a star.
+    float isStar = step(0.95, s1);
+    // The star sits somewhere in its cell: measure how far, as an
+    // angle, the mirrored look passes from it.
+    vec3 starAt = vec3(waterHash(starCell + 2.7), s2, waterHash(starCell + 8.1)) * 0.5 + 0.25;
+    vec3 starWay = normalize(starCell + starAt);
+    float apart = length(calm - starWay);
+    float starDot = 1.0 - smoothstep(0.002, 0.007 + 0.005 * s2, apart);
+    float flicker = 0.55 + 0.45 * sin(waterTime * (1.5 + 3.0 * s2) + s1 * 40.0);
+    float star = isStar * starDot * flicker * night * (0.35 + 0.65 * fresnel) * (1.0 - wFoam);
+    // A little over white, so the bloom gives each a soft halo.
+    outgoingLight += vec3(0.85, 0.9, 1.0) * star * 2.2;
+    diffuseColor.a = max(diffuseColor.a, min(star, 1.0));
+  }
 }
 `;

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
+  Color,
   DoubleSide,
   IcosahedronGeometry,
   Mesh,
@@ -10,6 +11,13 @@ import {
 } from "three";
 import { BANK_REACH, BANKS } from "../utils/flight";
 import { makeRandom } from "../utils/noise";
+import { sky } from "../utils/dayNight";
+
+// Cloud colours through the day.
+const WHITE = new Color("#ffffff");
+const BLUSH = new Color("#ffc2b0");
+const DUSKY = new Color("#5d6cc4");
+const NIGHT_CLOUD = new Color("#8a96d8");
 
 // Every puff in every cloud shares one shape and one material.
 const PUFF = new IcosahedronGeometry(1, 1);
@@ -137,6 +145,11 @@ export function Clouds({ onWhiteout }: CloudsProps) {
   const shown = useRef(0); // how white the screen is right now
 
   useFrame(({ camera }, delta) => {
+    // At sunset the clouds blush pink; at night they turn a deep,
+    // dusky blue against the stars instead of glowing white.
+    CLOUD_WHITE.emissive.copy(WHITE).lerp(BLUSH, sky.dusk).lerp(DUSKY, sky.night);
+    CLOUD_WHITE.emissiveIntensity = 0.25 + 0.1 * sky.dusk + 0.2 * sky.night;
+    CLOUD_WHITE.color.copy(WHITE).lerp(BLUSH, sky.dusk * 0.6).lerp(NIGHT_CLOUD, sky.night);
     // The whole ring turns very slowly around the galaxy, so the
     // clouds drift past.
     if (field.current) field.current.rotation.y += delta * 0.01;

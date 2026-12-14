@@ -18,6 +18,7 @@ import {
 import { decorFor } from "../data/decor";
 import { pathsFor } from "../data/paths";
 import type { Planet } from "../data/planets";
+import { sky } from "../utils/dayNight";
 import { forestDepth } from "../utils/forest";
 import { makeRandom } from "../utils/noise";
 import { placeOnSurface } from "../utils/surface";
@@ -33,6 +34,10 @@ import { windTime } from "../utils/wind";
  * processor: every copy is placed once, and the graphics card works
  * out where it is each moment from the clock (windTime) and a few
  * random numbers of its own.
+ *
+ * At night (see dayNight.ts) the butterflies go to sleep, and the
+ * motes become fireflies: brighter, more of them, yellow-green and
+ * blinking, with more of them out over the meadows too.
  */
 
 const Y_AXIS = new Vector3(0, 1, 0);
@@ -176,11 +181,12 @@ const BUTTERFLY_VERTEX = /* glsl */ `
   // Face the way it's flying.
   float yaw = atan(heading.x, heading.y);
   p = vec3(p.x * cos(yaw) + p.z * sin(yaw), p.y, -p.x * sin(yaw) + p.z * cos(yaw));
-  // Each beat lifts it a hair.
-  transformed = here + p + vec3(0.0, (flap - 0.5) * 0.05, 0.0);
+  // Each beat lifts it a hair. At night it shrinks away to sleep.
+  transformed = here + p * flyAwake + vec3(0.0, (flap - 0.5) * 0.05, 0.0);
 }
 `;
 const FLY_PATH = /* glsl */ `
+uniform float flyAwake; // 1 by day, 0 asleep at night
 attribute vec4 aFly; // when, its own random number, how far it roams, how high
 vec3 flyPath(float t) {
   float r = aFly.y * 6.2832;
@@ -198,8 +204,11 @@ const butterflyMaterial = new MeshStandardMaterial({
   side: DoubleSide,
   vertexColors: true,
 });
+// 1 while the butterflies are out, shrinking to 0 as night falls.
+const flyAwake = { value: 1 };
 butterflyMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.windTime = windTime;
+  shader.uniforms.flyAwake = flyAwake;
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", `#include <common>\n${SHARED_GLSL}\n${FLY_PATH}`)
     .replace("#include <begin_vertex>", BUTTERFLY_VERTEX);
@@ -216,21 +225,32 @@ const MOST_BUTTERFLIES = 14;
 // Bigger than life, so you can spot them from a little way off.
 const BUTTERFLY_SIZE = 1.4;
 
-/* ---------- Glowing motes ---------- */
+/* ---------- Glowing motes and fireflies ---------- */
 
 // Soft, warm specks of light, each drifting slowly round its spot
 // and gently brightening and fading. Drawn brighter than white, so
-// the bloom gives each a soft halo.
+// the bloom gives each a soft halo. At night they turn into
+// fireflies: yellow-green, brighter, blinking on and off.
+const DAY_GLOW = new Color(1.5, 1.35, 0.6);
+const NIGHT_GLOW = new Color(2.0, 2.6, 0.55);
 const moteMaterial = new ShaderMaterial({
   uniforms: {
     windTime,
     halfHeight: { value: 400 }, // half the screen's height, in pixels
-    glowColor: { value: new Color(1.5, 1.35, 0.6) },
+    glowColor: { value: DAY_GLOW.clone() },
+    // 0 by day, 1 at night.
+    night: { value: 0 },
+    // Motes whose own `wake` number is below this are out. By day
+    // only some are; at night all of them, the meadow ones too.
+    awake: { value: 0.45 },
   },
   vertexShader: /* glsl */ `
     attribute vec4 aMote; // when, how quick, how big, how fast it blinks
+    attribute float aWake; // which comes out first: 0 soonest
     uniform float windTime;
     uniform float halfHeight;
+    uniform float night;
+    uniform float awake;
     varying float vGlow;
     void main() {
       float t = windTime * aMote.y + aMote.x * 50.0;
@@ -242,9 +262,18 @@ const moteMaterial = new ShaderMaterial({
       vec4 view = modelViewMatrix * vec4(p, 1.0);
       gl_Position = projectionMatrix * view;
       float blink = 0.5 + 0.5 * sin(windTime * aMote.w + aMote.x * 6.2832);
-      vGlow = 0.2 + 0.8 * blink * blink;
-      // Its size in the world, turned into pixels at this distance.
-      gl_PointSize = aMote.z * projectionMatrix[1][1] * halfHeight / -view.z * (0.7 + 0.3 * vGlow);
+      // By day a gentle breathing; at night a firefly's flash: dark
+      // most of the time, then a quick bright glow.
+      float breathe = 0.2 + 0.8 * blink * blink;
+      float flash = 0.15 + 0.85 * smoothstep(0.45, 0.95, blink);
+      vGlow = mix(breathe, flash, night);
+      // Out or not: fades in and out as \`awake\` passes its number.
+      float shown = 1.0 - smoothstep(awake - 0.1, awake, aWake);
+      vGlow *= shown;
+      // Its size in the world, turned into pixels at this distance
+      // (fireflies a little bigger, so they read from farther off).
+      float size = aMote.z * (1.0 + 0.3 * night);
+      gl_PointSize = size * projectionMatrix[1][1] * halfHeight / -view.z * (0.7 + 0.3 * vGlow) * shown;
     }
   `,
   fragmentShader: /* glsl */ `
@@ -267,6 +296,9 @@ const moteMaterial = new ShaderMaterial({
   toneMapped: false,
 });
 const MOST_MOTES = 50;
+// Fireflies over the open meadows, out only at night: at most this
+// many on a planet.
+const MOST_MEADOW_FLIES = 40;
 
 /* ---------- Laying them out ---------- */
 
@@ -350,7 +382,9 @@ function layOut(planet: Planet) {
   const canopies = items
     .filter((item) => item.kind === "canopyTree")
     .map((item) => new Vector3(...item.direction));
-  const motes: { at: Vector3; data: number[] }[] = [];
+  // Each gets a `wake` number: forest motes 0 to 1 (by day only the
+  // lowest show), meadow fireflies just over 1 (night only).
+  const motes: { at: Vector3; data: number[]; wake: number }[] = [];
   const tries = Math.round(radius * radius * 3);
   for (let i = 0; i < tries && motes.length < MOST_MOTES; i++) {
     const y = random() * 2 - 1;
@@ -367,10 +401,50 @@ function layOut(planet: Planet) {
     motes.push({
       at: dir.multiplyScalar(ground + 0.5 + random() * 2),
       data: [random(), 0.4 + random() * 0.5, 0.18 + random() * 0.12, 0.8 + random() * 1.4],
+      wake: random(),
     });
   }
 
+  // Meadow fireflies: low over open grass, out of the woods.
+  let meadow = 0;
+  for (let i = 0; i < tries && meadow < MOST_MEADOW_FLIES; i++) {
+    const y = random() * 2 - 1;
+    const turn = random() * Math.PI * 2;
+    const ring = Math.sqrt(1 - y * y);
+    const dir = new Vector3(ring * Math.cos(turn), y, ring * Math.sin(turn));
+    // Spread thin: about one try in seven.
+    if (random() > 0.15 || forestDepth(dir, radius, seed) > 0.3 || !open(dir)) continue;
+    const ground = radius + terrainHeight(dir, radius, seed);
+    motes.push({
+      at: dir.multiplyScalar(ground + 0.4 + random() * 1.1),
+      data: [random(), 0.3 + random() * 0.4, 0.13 + random() * 0.08, 0.9 + random() * 1.6],
+      wake: 1.02 + random() * 0.12,
+    });
+    meadow++;
+  }
+
   return { leaves, flyers, motes };
+}
+
+/**
+ * The time of day: butterflies shrink away to sleep as night falls
+ * (and aren't drawn at all once gone), and the motes turn into
+ * fireflies.
+ */
+function followTimeOfDay(butterflies: InstancedMesh) {
+  const night = sky.night;
+  const u = moteMaterial.uniforms;
+  u.night.value = night;
+  u.awake.value = 0.45 + 0.85 * night;
+  u.glowColor.value.copy(DAY_GLOW).lerp(NIGHT_GLOW, night);
+  flyAwake.value = 1 - smoothstep(0.15, 0.6, night);
+  butterflies.visible = flyAwake.value > 0;
+}
+
+/** Smooth 0 to 1 as x goes from a to b. */
+function smoothstep(a: number, b: number, x: number) {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
 }
 
 /** One InstancedMesh, its copies placed, each with its own numbers. */
@@ -410,6 +484,10 @@ export function Wildlife({ planet }: { planet: Planet }) {
       "aMote",
       new BufferAttribute(new Float32Array(layout.motes.flatMap((m) => m.data)), 4),
     );
+    moteShape.setAttribute(
+      "aWake",
+      new BufferAttribute(new Float32Array(layout.motes.map((m) => m.wake)), 1),
+    );
     const points = new Points(moteShape, moteMaterial);
     points.userData.noShadow = true;
     points.frustumCulled = false;
@@ -433,6 +511,7 @@ export function Wildlife({ planet }: { planet: Planet }) {
   useFrame(({ clock, size, gl }) => {
     windTime.value = clock.elapsedTime;
     moteMaterial.uniforms.halfHeight.value = (size.height * gl.getPixelRatio()) / 2;
+    followTimeOfDay(butterflies);
   });
 
   return (

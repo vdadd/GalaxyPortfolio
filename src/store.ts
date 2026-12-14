@@ -26,6 +26,9 @@ type TravelState = {
   // Are the people's voices off? Remembered between visits.
   muted: boolean;
   toggleMute: () => void;
+  // How loud everything is, 0 to 1. Remembered between visits.
+  volume: number;
+  setVolume: (volume: number) => void;
   openMenu: () => void;
   closeMenu: () => void;
   travelTo: (id: string) => void;
@@ -36,6 +39,19 @@ type TravelState = {
 };
 
 const MUTED_KEY = "voices-muted";
+const VOLUME_KEY = "sound-volume";
+// Loud enough to hear, with room to turn it up.
+const DEFAULT_VOLUME = 0.7;
+
+/** The volume this visitor chose last time. */
+function readVolume() {
+  try {
+    const saved = Number(localStorage.getItem(VOLUME_KEY));
+    return localStorage.getItem(VOLUME_KEY) !== null && saved >= 0 && saved <= 1 ? saved : DEFAULT_VOLUME;
+  } catch {
+    return DEFAULT_VOLUME;
+  }
+}
 
 /** Did this visitor turn the voices off last time? */
 function readMuted() {
@@ -71,6 +87,15 @@ export const useTravel = create<TravelState>()((set) => ({
       }
       return { muted };
     }),
+  volume: readVolume(),
+  setVolume: (volume) => {
+    try {
+      localStorage.setItem(VOLUME_KEY, String(volume));
+    } catch {
+      // Storage can be off (private browsing): just don't remember.
+    }
+    set({ volume });
+  },
   openMenu: () => set({ menuOpen: true }),
   closeMenu: () => set({ menuOpen: false }),
   travelTo: (id) =>
