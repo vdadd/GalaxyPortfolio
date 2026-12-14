@@ -86,6 +86,15 @@ const TITLE_LOOK_UP = 16;
 // away over SHAKE_TIME seconds.
 const SHAKE = 0.3;
 const SHAKE_TIME = 0.45;
+// Look-ahead: running, the camera aims a little ahead of you along
+// the way you're going, so you see more of where you're headed. At
+// a full run it aims LEAD units ahead (less at a walk: the lead
+// grows faster than the speed), and it eases there at LEAD_EASE, so
+// starting and stopping never jerk the view. Backing up toward the
+// camera, it stays on you.
+const LEAD = 1.3;
+const LEAD_RUN = 8; // the speed of a full run, where LEAD is reached
+const LEAD_EASE = 1.8;
 const Y_UP = new Vector3(0, 1, 0);
 
 // The parts of OrbitControls this file uses. R3F types
@@ -147,6 +156,7 @@ const side = new Vector3();
 const sightFrom = new Vector3();
 const sightTo = new Vector3();
 const face = new Vector3();
+const ahead = new Vector3();
 
 export function CameraRig() {
   // get() reads R3F's latest state (camera, controls...) at the
@@ -168,6 +178,8 @@ export function CameraRig() {
   const talk = useRef(0); // 0 to 1: how far swung round for a talk
   const talkedTo = useRef<string | null>(null); // who, last time
   const title = useRef(-0.35); // the title screen's drift, in radians
+  // How far ahead of you it aims, and which way, smoothed.
+  const lead = useRef(new Vector3());
 
   // A new planet (or the first one, once the controls exist): you
   // fly there, and the camera chases you (see below). No dragging
@@ -214,6 +226,7 @@ export function CameraRig() {
       controls.target.set(home[0], home[1] + TITLE_LOOK_UP, home[2]);
       camera.lookAt(controls.target);
       started.current = true; // the flight in starts from here
+      lead.current.set(0, 0, 0);
       return;
     }
     const first = !started.current;
@@ -277,12 +290,16 @@ export function CameraRig() {
       camera.lookAt(aim);
       controls.target.copy(aim);
       settled.current = 0; // ease into following once you land
+      lead.current.set(0, 0, 0);
       return;
     }
     chase.current = 0;
 
     // In the free view, OrbitControls moves the camera.
-    if (useTravel.getState().view !== "follow") return;
+    if (useTravel.getState().view !== "follow") {
+      lead.current.set(0, 0, 0);
+      return;
+    }
 
     // Follow you. After a flight, ease in: slow at first, full
     // speed once settled.
@@ -406,6 +423,19 @@ export function CameraRig() {
     // Screen-up turns to match the up under your feet.
     camera.up.lerp(up, blend).normalize();
     aim.copy(player.position).addScaledVector(up, LOOK_UP);
+    // Running? Aim a little ahead, the way you're going: your speed
+    // along your heading (it's below 0 when you back up).
+    const forward = player.speed * player.facing.dot(player.heading);
+    const pace = Math.min(Math.max(forward / LEAD_RUN, 0), 1);
+    // The lead itself eases toward that, so it also swings round
+    // gently when you turn, instead of whipping the view sideways.
+    const leadTo = LEAD * pace ** 1.5 * (1 - talk.current);
+    ahead.copy(player.heading).multiplyScalar(leadTo);
+    lead.current.lerp(ahead, 1 - Math.exp(-LEAD_EASE * dt));
+    // Keep it along the ground under you, as you walk round the
+    // planet and "up" turns.
+    lead.current.addScaledVector(up, -lead.current.dot(up));
+    aim.add(lead.current);
     // In a talk, look partway over to their face.
     const them = NPCS.find((n) => n.id === talkedTo.current);
     if (them?.planet === currentPlanetId && talk.current > 0) {

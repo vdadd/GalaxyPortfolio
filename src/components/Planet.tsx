@@ -16,6 +16,8 @@ import { Landmarks } from "./Landmarks";
 import { Lamps } from "./Lamps";
 import { Npcs } from "./Npcs";
 import { Water } from "./Water";
+import { Atmosphere } from "./Atmosphere";
+import { Wildlife } from "./Wildlife";
 
 const LABEL_HEIGHT = 5; // above the planet's base radius, clear of the tallest trees
 const SPHERES = PLANETS.map((p) => ({ center: new Vector3(...p.position), radius: p.radius }));
@@ -89,6 +91,8 @@ export function Planet({ data }: { data: PlanetData }) {
       <Landmarks planet={data} />
       <Lamps planet={data} />
       <Npcs planet={data} />
+      <Wildlife planet={data} />
+      <Atmosphere planet={data} />
       {/* zIndexRange keeps labels at z-index 0-100 (drei's default is ~16 million),
           so the travel menu (z-index 1000) can sit on top of them. */}
       {eventsReady && (

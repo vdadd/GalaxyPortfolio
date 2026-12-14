@@ -13,7 +13,7 @@ const FOOT = paint("#9a96a8");
 const GLASS = new MeshStandardMaterial({
   color: "#fff1c4",
   emissive: "#ffc45c",
-  emissiveIntensity: 1.6,
+  emissiveIntensity: 3.2, // brighter than white, so lanterns glow
   flatShading: true,
   toneMapped: false,
 });

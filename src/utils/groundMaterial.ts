@@ -4,6 +4,19 @@ import type { Planet } from "../data/planets";
 import { REACH, pathMapFor } from "./pathMap";
 
 /**
+ * The clock the ground's cloud shadows drift by, in seconds. Every
+ * planet's ground shares this one object, so ticking it once a
+ * frame (see tickGround, called from Atmosphere.tsx) moves the
+ * shadows on all of them.
+ */
+export const groundClock = { value: 0 };
+
+/** Set the ground's clock: call once a frame with the time now. */
+export function tickGround(seconds: number) {
+  groundClock.value = seconds;
+}
+
+/**
  * The ground of a planet: its grass (the colours baked into each
  * triangle), with the paths drawn right onto it from the path map
  * (see pathMap.ts):
@@ -15,6 +28,11 @@ import { REACH, pathMapFor } from "./pathMap";
  *    blue stones and a gold star set in deep blue in the middle
  * The stones come from 3D cell noise on the planet's surface, so
  * they need no texture and never stretch.
+ *
+ * Two more touches on top, also from noise, so no textures:
+ *  - big lawns drift gently between warmer and cooler, lighter and
+ *    darker greens, so they don't look like one flat sheet
+ *  - soft shadows of clouds drift slowly across everything
  */
 export function makeGroundMaterial(planet: Planet) {
   const material = new MeshStandardMaterial({
@@ -41,6 +59,7 @@ export function makeGroundMaterial(planet: Planet) {
     shader.uniforms.plazaNorth = { value: square.north };
     shader.uniforms.plazaSize = { value: square.size };
     shader.uniforms.planetRadius = { value: planet.radius };
+    shader.uniforms.groundTime = groundClock;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -52,7 +71,10 @@ export function makeGroundMaterial(planet: Planet) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${HELPERS}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\n${PATHS}`);
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>\n${GRASS}\n${PATHS}\n${CLOUD_SHADOWS}`,
+      );
   };
   // Every planet's ground runs the same program.
   material.customProgramCacheKey = () => "ground-with-paths";
@@ -66,6 +88,7 @@ uniform vec3 plazaEast;
 uniform vec3 plazaNorth;
 uniform float plazaSize;
 uniform float planetRadius;
+uniform float groundTime;
 varying vec3 vPlanet;
 
 // How far from the edge of a five-pointed star, outer radius r,
@@ -130,6 +153,47 @@ vec4 cells(vec3 p) {
     else if (d < f2) { f2 = d; }
   }
   return vec4(sqrt(f1), sqrt(f2), hash13(id), hash13(id + 17.0));
+}
+`;
+
+// Gentle patches across the lawns: some a touch lighter and
+// warmer (sunnier, drier grass), some a touch darker and cooler
+// (lusher grass). Very slow noise, so the patches are many steps
+// across and never look like a pattern repeating. Only green ground
+// changes colour; the brightness changes everywhere but stay small.
+const GRASS = /* glsl */ `
+{
+  // Two sizes of patch: big ones about 15 units across, smaller
+  // ones about 4 on top of them.
+  float lawn = vnoise(vPlanet * 0.07 + 3.1) * 0.65 + vnoise(vPlanet * 0.27 + 8.7) * 0.35;
+  float bright = (lawn - 0.5) * 2.0; // about -1 to 1
+  // How green this ground is: 1 for grass, 0 for sand and mud.
+  vec3 c = diffuseColor.rgb;
+  float green = smoothstep(0.05, 0.2, c.g - max(c.r, c.b));
+  // Warmer, yellower grass on the light patches; bluer on the dark.
+  vec3 warm = c * vec3(1.12, 1.03, 0.8);
+  vec3 cool = c * vec3(0.85, 0.97, 1.1);
+  vec3 tinted = mix(cool, warm, smoothstep(-0.8, 0.8, bright));
+  diffuseColor.rgb = mix(c, tinted, green * 0.7);
+  diffuseColor.rgb *= 1.0 + 0.07 * bright;
+}
+`;
+
+// Shadows of clouds passing over: soft blobs of noise, slid slowly
+// through the planet as time goes on, so they drift across its
+// ground. Shade under them is about a quarter darker, and a touch
+// bluer, as shade under a clear blue sky is.
+const CLOUD_SHADOWS = /* glsl */ `
+{
+  // Which way the weather blows, and how fast: units a second.
+  vec3 drift = vec3(0.55, 0.08, 0.32) * groundTime;
+  vec3 p = (vPlanet + drift) * 0.1;
+  // Puffy edges: a big shape, a smaller one roughing it up, and the
+  // blobs slowly changing shape as they go.
+  float cloud = vnoise(p + vec3(0.0, groundTime * 0.01, 0.0)) * 0.7
+    + vnoise(p * 2.7 + 5.3) * 0.3;
+  float shade = smoothstep(0.56, 0.66, cloud);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.77, 0.84), shade);
 }
 `;
 

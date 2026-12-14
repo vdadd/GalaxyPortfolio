@@ -39,8 +39,7 @@ export function SunnySky() {
 
       {/* Soft fill light: sky-blue from above, grass-green bouncing up from below. */}
       <hemisphereLight args={["#cfeaff", "#6fae5a", 1.1]} />
-      {/* Warm sunlight from the sun's direction. */}
-      <directionalLight position={SUN_POSITION} color="#fff3d6" intensity={2.6} />
+      {/* The sunlight itself, with its shadows, is in SunLight.tsx. */}
 
       {/* BackSide paints the inside of the ball, which is the side you see from within.
           toneMapped={false} keeps the sky colors exactly as written above. */}
@@ -52,7 +51,8 @@ export function SunnySky() {
       <group position={SUN_POSITION}>
         <mesh>
           <sphereGeometry args={[40, 24, 12]} />
-          <meshBasicMaterial color="#fffbe6" fog={false} toneMapped={false} />
+          {/* Far brighter than white, so it glows (see Bloom in Effects.tsx). */}
+          <meshBasicMaterial color={[5, 4.8, 4.2]} fog={false} toneMapped={false} />
         </mesh>
         <mesh>
           <sphereGeometry args={[75, 24, 12]} />

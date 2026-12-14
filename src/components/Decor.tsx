@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import {
   Color,
   BoxGeometry,
@@ -19,6 +20,7 @@ import { type Planet as PlanetData } from "../data/planets";
 import type { DecorKind } from "../utils/scatter";
 import { decorFor } from "../data/decor";
 import { placeOnSurface } from "../utils/surface";
+import { addWind, windShadow, windTime, type Sway } from "../utils/wind";
 
 /**
  * Glue several simple shapes into one, so a whole tree canopy is a single shape.
@@ -131,7 +133,39 @@ const tinted = paint("#ffffff");
 const bark = paint("#7a5232");
 const birchBark = paint("#ece6d8");
 const birchMark = paint("#3b3632");
-const stem = paint("#3f9a4a");
+
+// How each kind of plant sways in the breeze (see utils/wind.ts).
+// `height` is the top of its shape; `reach` how far that top leans.
+// Tall trees sway slowly and far, grass quickly and a little.
+// `glow` is how much sunlight shines through its leaves.
+const SWAY = {
+  roundTree: { height: 2.4, reach: 0.15, flutter: 0.03, glow: 0.8 },
+  pineTree: { height: 2.5, reach: 0.13, flutter: 0.015, glow: 0.5 },
+  spruceTree: { height: 4.3, reach: 0.2, flutter: 0.015, speed: 0.8, glow: 0.5 },
+  birchTree: { height: 3.5, reach: 0.26, flutter: 0.04, speed: 1.1, glow: 1 },
+  poplarTree: { height: 3.9, reach: 0.25, flutter: 0.035, glow: 0.8 },
+  oakTree: { height: 4.0, reach: 0.17, flutter: 0.035, speed: 0.8, glow: 0.8 },
+  canopyTree: { height: 7.0, reach: 0.3, flutter: 0.04, speed: 0.7, glow: 0.8 },
+  bush: { height: 0.75, reach: 0.04, flutter: 0.02, speed: 1.3, glow: 0.5 },
+  tuft: { height: 0.38, reach: 0.08, speed: 1.8, glow: 0.4 },
+  flower: { height: 0.6, reach: 0.07, speed: 1.6 },
+} satisfies Partial<Record<DecorKind, Sway>>;
+type Swaying = keyof typeof SWAY;
+
+// Each swaying kind gets its own white material (bent by its own
+// wind), plus a matching shape for the sun's shadows.
+const leafy = (kind: Swaying) => ({
+  material: addWind(paint("#ffffff"), SWAY[kind]),
+  shadow: windShadow(SWAY[kind]),
+});
+const LEAVES = Object.fromEntries(
+  (Object.keys(SWAY) as Swaying[]).map((kind) => [kind, leafy(kind)]),
+) as Record<Swaying, ReturnType<typeof leafy>>;
+// A flower's stem sways with its bloom.
+const stem = {
+  material: addWind(paint("#3f9a4a"), SWAY.flower),
+  shadow: windShadow(SWAY.flower),
+};
 
 const palette = (...hexes: string[]) => hexes.map((h) => new Color(h));
 const COLORS: Record<DecorKind, Color[]> = {
@@ -158,13 +192,14 @@ type InstancedProps = {
   material: Material;
   matrices: Matrix4[]; // one per copy: its position, rotation and size packed together
   colors?: Color[]; // optional: one per copy
+  shadow?: Material; // optional: the shape it casts in the sun's shadows
 };
 
 /**
  * Draws every copy of one shape in a single GPU draw call (an InstancedMesh),
  * instead of one draw call per copy. Each copy gets its own matrix (and color).
  */
-function Instanced({ geometry, material, matrices, colors }: InstancedProps) {
+function Instanced({ geometry, material, matrices, colors, shadow }: InstancedProps) {
   const mesh = useRef<InstancedMesh>(null);
 
   // Runs after React creates the mesh but before the first frame is drawn.
@@ -178,13 +213,25 @@ function Instanced({ geometry, material, matrices, colors }: InstancedProps) {
     m.computeBoundingSphere(); // so off-screen checks account for every copy
   }, [matrices, colors]);
 
-  return <instancedMesh ref={mesh} args={[geometry, material, matrices.length]} />;
+  return (
+    <instancedMesh
+      ref={mesh}
+      args={[geometry, material, matrices.length]}
+      customDepthMaterial={shadow}
+    />
+  );
 }
 
 type Batch = { matrices: Matrix4[]; colors: Color[] };
 const emptyBatch = (): Batch => ({ matrices: [], colors: [] });
 
 export function Decor({ planet }: { planet: PlanetData }) {
+  // Keep the wind's clock running. (Every planet sets it to the same
+  // time, so it doesn't matter which one does.)
+  useFrame(({ clock }) => {
+    windTime.value = clock.elapsedTime;
+  });
+
   // Work out every item's matrix and color once per planet, one batch per kind.
   const batches = useMemo(() => {
     const byKind: Record<DecorKind, Batch> = {
@@ -236,23 +283,23 @@ export function Decor({ planet }: { planet: PlanetData }) {
   return (
     <>
       <Instanced geometry={trunkShape} material={bark} matrices={trunks} />
-      <Instanced geometry={roundCanopyShape} material={tinted} {...roundTree} />
-      <Instanced geometry={pineCanopyShape} material={tinted} {...pineTree} />
+      <Instanced geometry={roundCanopyShape} {...LEAVES.roundTree} {...roundTree} />
+      <Instanced geometry={pineCanopyShape} {...LEAVES.pineTree} {...pineTree} />
       <Instanced geometry={spruceTrunkShape} material={bark} matrices={spruceTree.matrices} />
-      <Instanced geometry={spruceCanopyShape} material={tinted} {...spruceTree} />
+      <Instanced geometry={spruceCanopyShape} {...LEAVES.spruceTree} {...spruceTree} />
       <Instanced geometry={birchTrunkShape} material={birchBark} matrices={birchTree.matrices} />
       <Instanced geometry={birchMarksShape} material={birchMark} matrices={birchTree.matrices} />
-      <Instanced geometry={birchCanopyShape} material={tinted} {...birchTree} />
-      <Instanced geometry={poplarCanopyShape} material={tinted} {...poplarTree} />
+      <Instanced geometry={birchCanopyShape} {...LEAVES.birchTree} {...birchTree} />
+      <Instanced geometry={poplarCanopyShape} {...LEAVES.poplarTree} {...poplarTree} />
       <Instanced geometry={oakTrunkShape} material={bark} matrices={oakTree.matrices} />
-      <Instanced geometry={oakCanopyShape} material={tinted} {...oakTree} />
+      <Instanced geometry={oakCanopyShape} {...LEAVES.oakTree} {...oakTree} />
       <Instanced geometry={canopyTrunkShape} material={bark} matrices={canopyTree.matrices} />
-      <Instanced geometry={canopyCrownShape} material={tinted} {...canopyTree} />
-      <Instanced geometry={bushShape} material={tinted} {...bush} />
+      <Instanced geometry={canopyCrownShape} {...LEAVES.canopyTree} {...canopyTree} />
+      <Instanced geometry={bushShape} {...LEAVES.bush} {...bush} />
       <Instanced geometry={rockShape} material={tinted} {...rock} />
-      <Instanced geometry={tuftShape} material={tinted} {...tuft} />
-      <Instanced geometry={stemShape} material={stem} matrices={flower.matrices} />
-      <Instanced geometry={bloomShape} material={tinted} {...flower} />
+      <Instanced geometry={tuftShape} {...LEAVES.tuft} {...tuft} />
+      <Instanced geometry={stemShape} {...stem} matrices={flower.matrices} />
+      <Instanced geometry={bloomShape} {...LEAVES.flower} {...flower} />
     </>
   );
 }

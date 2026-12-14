@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { player } from "../store";
+import { frozen } from "./feel";
+import { footstep } from "./footsteps";
 
 const RUN_SPEED = 8; // the speed where the run looks its fullest
 // How far into its swing a leg gets per unit you travel. Bigger
@@ -11,6 +13,9 @@ const ARMS_DOWN = 0.22; // how far the arms hang out from the body
 const LONG_TIP = 1.15; // how far you tip forward in a long jump
 const LONG_MIDDLE = 0.6; // and round what height
 const CROUCH_DOWN = 0.3; // how far you squash down to spring
+// Slower than this share of a run and your feet barely lift: no
+// footstep sounds.
+const STEP_PACE = 0.12;
 
 /** Keep `x` between 0 and 1. */
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
@@ -54,6 +59,9 @@ export function useBodyMotion() {
 
   useFrame(({ clock }, delta) => {
     const s = state.current;
+    // A heavy landing's hit stop: hold the pose you hit the ground
+    // in, for a moment, before anything moves on.
+    if (frozen()) return;
     const dt = Math.min(delta, 0.05);
     const { speed, turning, climb, onGround } = player;
     // A long jump: stretched out flat, arms reaching ahead, legs
@@ -81,7 +89,15 @@ export function useBodyMotion() {
     s.squash = Math.min(Math.max(squash, -0.2), 0.3);
 
     // Step forward through the walk cycle (backward when backing up).
+    const before = s.stride;
     s.stride += (speed * CADENCE * dt) / (1 + Math.abs(speed) * 0.08);
+    // A foot comes down when the legs are farthest apart (where
+    // sin(stride) is 1 or -1, at a quarter turn plus a half turn
+    // each step). Passing one of those, on the ground, is a step.
+    const foot = (x: number) => Math.floor((x - Math.PI / 2) / Math.PI);
+    if (foot(s.stride) !== foot(before) && onGround && pace > STEP_PACE) {
+      footstep(pace);
+    }
     const swing = Math.sin(s.stride) * pace;
     // Highest as the legs pass each other, lowest mid-stride.
     const bounce = (1 + Math.cos(2 * s.stride)) / 2;

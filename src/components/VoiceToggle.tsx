@@ -32,7 +32,7 @@ export function VoiceToggle() {
       onMouseUp={(e) => e.currentTarget.blur()}
     >
       <span aria-hidden>{muted ? "🔇" : "🔊"}</span>
-      {muted ? "Voices off" : "Voices on"}
+      {muted ? "Sound off" : "Sound on"}
       <kbd className="prompt-key">M</kbd>
     </button>
   );

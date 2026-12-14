@@ -28,6 +28,9 @@ import { LandingDust } from "./LandingDust";
 import { SprintDust } from "./SprintDust";
 import { dustBurst } from "../utils/dust";
 import { thud } from "../utils/sfx";
+import { COYOTE, HIT_STOP, JUMP_BUFFER, frozen, rumble } from "../utils/feel";
+import { footing, landStep, skid } from "../utils/footsteps";
+import { Soundscape } from "./Soundscape";
 
 // How far out from your middle you reach, for bumping into things.
 const RADIUS = 0.3;
@@ -89,6 +92,10 @@ const INTRO_BACK = 3;
 const SLAM = 9;
 const HARD_FALL = 1.8;
 const SQUASH_TIME = 0.5;
+// Landing from a jump makes a sound (both feet coming down) when you
+// come down faster than this, in units per second; dropping off a
+// little bump doesn't.
+const LAND_SOUND = 2;
 
 type Body = {
   planet: Planet;
@@ -105,6 +112,11 @@ type Body = {
   coming: boolean;
   long: boolean; // in a long jump
   crouch: number; // seconds left crouching before one; 0 if not
+  // Seconds left in which a jump still works after running off an
+  // edge (coyote time; see feel.ts), and in which a jump pressed in
+  // the air still happens when you land (the jump buffer).
+  coyote: number;
+  buffered: number;
 };
 
 /**
@@ -128,6 +140,8 @@ function arrive(planet: Planet, from: string | null): Body {
     coming: false,
     long: false,
     crouch: 0,
+    coyote: 0,
+    buffered: 0,
   };
 }
 
@@ -139,6 +153,16 @@ function flatten(v: Vector3, up: Vector3) {
 /** 1 if only `plus` is held, -1 if only `minus` is, else 0. */
 function keyAxis(plus: Action, minus: Action) {
   return Number(isHeld(plus)) - Number(isHeld(minus));
+}
+
+/** Spring into a long jump: low and far, and fast. */
+function springLong(b: Body) {
+  b.long = true;
+  b.climb = LONG_UP;
+  b.speed = LONG_SPEED;
+  b.onGround = false;
+  b.coyote = 0;
+  b.buffered = 0;
 }
 
 /** Move `value` toward `target`, changing it by at most `step`. */
@@ -255,6 +279,10 @@ export function Player() {
         b.coming = true;
       }
     }
+    // Just landed with a thud? Hit stop: hold still for a moment
+    // where you hit, squashed flat, so the impact feels heavy. The
+    // camera keeps shaking and the dust keeps flying meanwhile.
+    if (frozen()) return;
     const { menuOpen, flying, talkingTo } = useTravel.getState();
     const playing = !menuOpen && !flying && !talkingTo;
 
@@ -323,28 +351,37 @@ export function Player() {
     moved.subVectors(b.position, last);
     if (dt > 0) b.speed = moved.dot(b.heading) / dt;
 
-    // Read the jump key every frame, so a press in midair is used
-    // up instead of making you jump by itself after you land.
+    // Read the jump key every frame. A press is kept for
+    // JUMP_BUFFER seconds: land in that time and you jump the moment
+    // you touch down. An older press is forgotten, so it can't make
+    // you jump by itself later. (Not while slamming down out of a
+    // flight: that landing is for the thud.)
     const jump = wasPressed("jump");
-    if (jump && playing && b.onGround && b.crouch === 0) {
+    if (jump && playing && !b.coming) b.buffered = JUMP_BUFFER;
+    else b.buffered = Math.max(b.buffered - dt, 0);
+    // You can jump on the ground, or for a moment after running off
+    // an edge (coyote time).
+    const footed = b.onGround || b.coyote > 0;
+    if (b.buffered > 0 && playing && footed && b.crouch === 0) {
+      b.buffered = 0;
       const flatOut = isHeld("run") && b.speed > LONG_FROM;
       if (flatOut && !REDUCE_MOTION) {
-        b.crouch = LONG_CROUCH;
+        // Crouch first, then spring. Already off the edge, there's
+        // nothing to crouch on: spring right away.
+        if (b.onGround) b.crouch = LONG_CROUCH;
+        else springLong(b);
       } else {
         b.climb = JUMP;
         b.onGround = false;
+        b.coyote = 0;
       }
     }
     // Out of the crouch, spring into the long jump. (Run off an
-    // edge mid-crouch and there's nothing to spring off.)
+    // edge mid-crouch and there's nothing to spring off, unless
+    // it was only a moment ago.)
     if (b.crouch > 0) {
       b.crouch = Math.max(b.crouch - dt, 0);
-      if (b.crouch === 0 && b.onGround) {
-        b.long = true;
-        b.climb = LONG_UP;
-        b.speed = LONG_SPEED;
-        b.onGround = false;
-      }
+      if (b.crouch === 0 && (b.onGround || b.coyote > 0)) springLong(b);
     }
     // Gravity pulls toward the planet's center, wherever you are.
     // Out of a flip, coming in to land, it pulls you down harder.
@@ -357,26 +394,40 @@ export function Player() {
     let height = b.position.length() + b.climb * dt;
     // The ground, or something low you've stepped up onto.
     const floor = floorUnder(solids, b.position, RADIUS);
-    const ground = Math.max(groundAt(up), floor);
+    const terrain = groundAt(up);
+    const ground = Math.max(terrain, floor);
     const stick = b.onGround && height - ground < SNAP;
     if (height <= ground || stick) {
+      // Coming down, how fast? (Units per second.)
+      const fall = b.onGround ? 0 : -b.climb;
       height = ground;
       b.climb = 0;
       b.onGround = true;
       if (b.long) {
-        // Touchdown: a skid of dirt.
+        // Touchdown: a skid of dirt, and the scuff of it.
         b.long = false;
         dustBurst(14);
-      }
-      if (b.coming) {
-        // Thud.
+        skid();
+      } else if (b.coming) {
+        // Thud. (And a rumble, if you're playing with a gamepad.)
         b.coming = false;
         player.thudAt = performance.now() / 1000;
         thud();
+        rumble();
+      } else if (fall > LAND_SOUND) {
+        // Both feet coming down from a jump.
+        landStep(Math.min(fall / 14, 1));
       }
+      // While you're on the ground, a jump works; and for COYOTE
+      // seconds after you leave it.
+      b.coyote = COYOTE;
     } else {
       b.onGround = false;
+      b.coyote = Math.max(b.coyote - dt, 0);
     }
+    // Standing up on a rock or a step, not the ground itself? Your
+    // footsteps sound like it.
+    footing.solid = b.onGround && floor > terrain + 0.02;
     b.position.copy(up).multiplyScalar(height);
     flatten(b.heading, up);
     flatten(b.facing, up);
@@ -387,12 +438,13 @@ export function Player() {
     side.crossVectors(up, b.facing);
     basis.makeBasis(side, up, b.facing);
     model.quaternion.setFromRotationMatrix(basis);
-    // Just landed with a thud: squash down and spread out, then
-    // spring back up, wobbling a little.
+    // Just landed with a thud: squash down and spread out, hold it
+    // through the hit stop, then spring back up, wobbling a little.
     const since = performance.now() / 1000 - player.thudAt;
+    const held = Math.max(since - HIT_STOP, 0);
     const squash =
-      since < SQUASH_TIME
-        ? Math.exp(-7 * since) * Math.cos(since * 22)
+      since < HIT_STOP + SQUASH_TIME
+        ? Math.exp(-7 * held) * Math.cos(held * 22)
         : 0;
     model.scale.set(1 + squash * 0.22, 1 - squash * 0.32, 1 + squash * 0.22);
 
@@ -418,6 +470,7 @@ export function Player() {
       <Trail />
       <LandingDust />
       <SprintDust planet={planet} />
+      <Soundscape />
     </>
   );
 }

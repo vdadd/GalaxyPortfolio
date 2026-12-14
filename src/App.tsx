@@ -12,6 +12,8 @@ import { Player } from "./components/Player";
 import { Dialogue } from "./components/Dialogue";
 import { TitleCard } from "./components/TitleCard";
 import { VoiceToggle } from "./components/VoiceToggle";
+import { SunLight } from "./components/SunLight";
+import { Effects } from "./components/Effects";
 
 export default function App() {
   // A white cover over the whole screen, labels included, that fades
@@ -29,8 +31,16 @@ export default function App() {
 
   return (
     <>
-      <Canvas camera={{ position: [0, 30, 120], fov: 55, far: 3000 }}>
+      {/* Shadows use soft-edged filtering. The picture is smoothed by
+          Effects afterwards, so the canvas itself skips it. */}
+      <Canvas
+        camera={{ position: [0, 30, 120], fov: 55, far: 3000 }}
+        shadows="percentage"
+        dpr={[1, 1.75]}
+        gl={{ antialias: false, stencil: false, powerPreference: "high-performance" }}
+      >
         <SunnySky />
+        <SunLight />
         <Haze />
         <Clouds onWhiteout={whiteout} />
 
@@ -43,6 +53,7 @@ export default function App() {
             CameraRig can steer them. */}
         <OrbitControls makeDefault enablePan={false} />
         <CameraRig />
+        <Effects />
       </Canvas>
       <div ref={veil} className="cloud-veil" />
       <TravelMenu />

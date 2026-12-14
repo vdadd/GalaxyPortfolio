@@ -9,6 +9,7 @@ import {
   IcosahedronGeometry,
   Matrix4,
   Quaternion,
+  Ray,
   Vector3,
 } from "three";
 import {
@@ -16,8 +17,10 @@ import {
 } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Planet } from "../data/planets";
 import { makeRandom } from "../utils/noise";
+import { RIPPLE, WATER, tickWater } from "./WaterMaterial";
 import {
   POND_OVERLAP,
+  makeTerrainGeometry,
   pondsFor,
   seedFrom,
   shoreAt,
@@ -27,14 +30,12 @@ import {
 } from "../utils/terrain";
 
 // The water's surface: RINGS rings out from the middle, each of
-// SPOKES points round.
-const RINGS = 7;
-const SPOKES = 40;
-// Little waves: each point bobs up and down by up to RIPPLE units.
-const RIPPLE = 0.035;
-// Deep blue in the middle, paler toward the shallows at the edge.
-const DEEP = new Color("#2b8fd6");
-const SHALLOW = new Color("#8fd3f2");
+// SPOKES points round. Fine enough that the foam can follow the
+// shore closely.
+const RINGS = 16;
+const SPOKES = 72;
+// The ground's triangles near a pond reach this far past its shore.
+const NEAR_SHORE = 3;
 
 // Reeds and lily pads.
 const STALK = new Color("#6a9a3c");
@@ -49,75 +50,75 @@ export function Water({ planet }: { planet: Planet }) {
   return (
     <>
       {ponds.map((pond, i) => (
-        <PondWater key={i} pond={pond} radius={planet.radius} />
+        <PondWater key={i} pond={pond} planet={planet} />
       ))}
       <PondPlants planet={planet} />
     </>
   );
 }
 
-type PondWaterProps = { pond: Pond; radius: number };
+type PondWaterProps = { pond: Pond; planet: Planet };
 
 /**
  * One pond's water: part of a sphere at the water's height, cut to
- * the shape of its shore and a little past it, under the bank.
+ * the shape of its shore and a little past it, under the bank. Its
+ * look (colour by depth, foam, ripples, sky and sun on it) is all
+ * worked out on the graphics card: see WaterMaterial.ts.
  */
-function PondWater({ pond, radius }: PondWaterProps) {
-  const { geometry, still } = useMemo(
-    () => makeWater(pond, radius),
-    [pond, radius],
-  );
+function PondWater({ pond, planet }: PondWaterProps) {
+  const geometry = useMemo(() => makeWater(pond, planet), [pond, planet]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
-  // Ripple: every point bobs on its own little wave. Flat shading
-  // catches the light differently as the triangles tip.
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const xyz = geometry.getAttribute("position");
-    const level = radius + pond.level;
-    for (let i = 0; i < xyz.count; i++) {
-      const x = still[i * 3];
-      const y = still[i * 3 + 1];
-      const z = still[i * 3 + 2];
-      const wave =
-        Math.sin(t * 1.6 + x * 1.7 + z * 1.3) +
-        Math.sin(t * 1.1 - y * 1.9 + x * 0.7);
-      const scale = 1 + (RIPPLE * 0.5 * wave) / level;
-      xyz.setXYZ(i, x * scale, y * scale, z * scale);
-    }
-    xyz.needsUpdate = true;
-  });
+  // Move the waves on.
+  useFrame(({ clock }) => tickWater(clock.elapsedTime));
 
   return (
-    <mesh geometry={geometry}>
-      <meshStandardMaterial
-        vertexColors
-        transparent
-        opacity={0.85}
-        roughness={0.15}
-        metalness={0.1}
-        flatShading
-      />
-    </mesh>
+    <mesh
+      geometry={geometry}
+      material={WATER}
+      // The sun's shadows skip the water: it neither casts them nor
+      // needs them (its own shading does the work).
+      userData={{ noShadow: true }}
+    />
   );
 }
 
-/** The water's points and triangles, and a still copy to ripple. */
-function makeWater(pond: Pond, radius: number) {
+/**
+ * The water's points and triangles. Each point also gets how deep
+ * the water is under it, measured down to the very triangles of
+ * ground the planet is drawn with, so the foam lies right where you
+ * see water meet land.
+ */
+function makeWater(pond: Pond, planet: Planet) {
+  const { radius } = planet;
   const level = radius + pond.level;
-  const middle = pond.middle.clone().multiplyScalar(level);
-  const positions = [...middle.toArray()];
-  const colors = [...DEEP.toArray()];
-  const color = new Color();
+  const floor = groundNear(pond, planet);
+  const ray = new Ray(new Vector3(), new Vector3());
+  const hit = new Vector3();
+  const positions: number[] = [];
+  const depths: number[] = [];
+  /** Add the point in direction `dir`, and the water's depth there. */
+  const add = (dir: Vector3) => {
+    positions.push(dir.x * level, dir.y * level, dir.z * level);
+    // Shoot a ray from the planet's middle out through the ground.
+    ray.direction.copy(dir);
+    let ground = radius + terrainHeight(dir, radius, seedFrom(planet.id));
+    for (const [a, b, c] of floor) {
+      if (ray.intersectTriangle(a, b, c, false, hit)) {
+        ground = hit.length();
+        break;
+      }
+    }
+    depths.push(level - ground); // below 0: the water is under the bank
+  };
+
+  add(pond.middle);
   for (let ring = 1; ring <= RINGS; ring++) {
     const share = ring / RINGS; // 0 in the middle, 1 at the edge
-    color.copy(DEEP).lerp(SHALLOW, share * share);
     for (let s = 0; s < SPOKES; s++) {
       const angle = (s / SPOKES) * Math.PI * 2;
       const edge = shoreAt(pond, angle) + POND_OVERLAP;
-      const dir = toward(pond, angle, share * edge, radius);
-      positions.push(...dir.multiplyScalar(level).toArray());
-      colors.push(color.r, color.g, color.b);
+      add(toward(pond, angle, share * edge, radius));
     }
   }
   // Point `s` of ring `ring` (the middle is point 0).
@@ -131,15 +132,46 @@ function makeWater(pond: Pond, radius: number) {
       triangles.push(at(ring, s), at(ring + 1, s + 1), at(ring, s + 1));
     }
   }
-  const still = new Float32Array(positions);
   const geometry = new BufferGeometry();
-  const xyz = new BufferAttribute(still.slice(), 3);
+  const xyz = new BufferAttribute(new Float32Array(positions), 3);
   geometry.setAttribute("position", xyz);
-  const rgb = new BufferAttribute(new Float32Array(colors), 3);
-  geometry.setAttribute("color", rgb);
+  const depth = new BufferAttribute(new Float32Array(depths), 1);
+  geometry.setAttribute("depth", depth);
   geometry.setIndex(triangles);
   geometry.computeVertexNormals();
-  return { geometry, still };
+  // The waves lift the water a little: keep it from being culled
+  // at the edge of the screen.
+  geometry.computeBoundingSphere();
+  if (geometry.boundingSphere) geometry.boundingSphere.radius += RIPPLE * 2;
+  return geometry;
+}
+
+// Each planet's ground triangles, worked out once (only the water
+// needs them, and only while it's being built).
+const grounds = new Map<string, BufferGeometry>();
+
+/** The triangles of a planet's drawn ground round a pond. */
+function groundNear(pond: Pond, planet: Planet) {
+  let ground = grounds.get(planet.id);
+  if (!ground) {
+    ground = makeTerrainGeometry(planet.radius, seedFrom(planet.id));
+    grounds.set(planet.id, ground);
+  }
+  const xyz = ground.getAttribute("position");
+  // As an angle from the pond's middle, as seen from the planet's.
+  const reach = (pond.size * 1.4 + POND_OVERLAP + NEAR_SHORE) / planet.radius;
+  const near = Math.cos(reach);
+  const found: [Vector3, Vector3, Vector3][] = [];
+  const middle = new Vector3();
+  // The ground's points come three to a triangle (see terrain.ts).
+  for (let i = 0; i < xyz.count; i += 3) {
+    const a = new Vector3().fromBufferAttribute(xyz, i);
+    const b = new Vector3().fromBufferAttribute(xyz, i + 1);
+    const c = new Vector3().fromBufferAttribute(xyz, i + 2);
+    middle.copy(a).add(b).add(c).normalize();
+    if (middle.dot(pond.middle) > near) found.push([a, b, c]);
+  }
+  return found;
 }
 
 /**
