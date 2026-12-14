@@ -26,7 +26,7 @@ export function Classroom({ planet, spot }: Props) {
   const [roof, gable] = useRoofPaints(
     planet,
     spot,
-    ["#e8a23a", PLASTER.color.getStyle()],
+    ["#e8a23a", `#${PLASTER.color.getHexString()}`],
     (x, y, z) => Math.abs(x) < HX + 0.3 && z > -HZ && z < HZ + 0.5 && y < WALL,
   );
   const board = useMemo(
