@@ -231,7 +231,7 @@ function CourseModel({ course, planet }: { course: Course; planet: Planet }) {
       <Prompt
         actions={TIPS[course.kind]}
         shown={near}
-        position={[0, course.kind === "mesa" ? 4.6 : course.kind === "spire" ? 3 : 2.5, 0]}
+        position={[0, course.kind === "mesa" ? 4.2 : course.kind === "spire" ? 3 : 2.5, 0]}
       />
     </group>
   );

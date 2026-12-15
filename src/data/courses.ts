@@ -53,7 +53,7 @@ const SPIRE_GAP = 1.6;
 const SPIRE_X = SPIRE_GAP / 2 + SPIRE_HALF[0];
 // The mesa: too tall for a jump or a second jump, low enough for a
 // third.
-const MESA = { radius: 1.5, top: 3.4 };
+const MESA = { radius: 1.5, top: 3 };
 // The steps: STEP_COUNT pillars round a ring, the first STEP_FIRST
 // tall, each STEP_RISE taller than the last.
 const STEP_COUNT = 5;
