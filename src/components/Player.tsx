@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Matrix4, Vector3, type Group } from "three";
+import { Matrix4, Quaternion, Vector3, type Group } from "three";
 import { PLANETS, starsOn, type Planet } from "../data/planets";
 import { NPCS, feetOf, walkers } from "../data/npcs";
 import { NPC_BODY } from "../data/solids";
@@ -27,7 +27,7 @@ import { Trail } from "./Trail";
 import { LandingDust } from "./LandingDust";
 import { SprintDust } from "./SprintDust";
 import { dustBurst } from "../utils/dust";
-import { thud } from "../utils/sfx";
+import { jumpSound, launchWhoosh, thud, wallKick } from "../utils/sfx";
 import { COYOTE, HIT_STOP, JUMP_BUFFER, frozen, rumble } from "../utils/feel";
 import { footing, landStep, skid } from "../utils/footsteps";
 import { Soundscape } from "./Soundscape";
@@ -54,6 +54,26 @@ const FACE = 10;
 const FACE_THEM = 4;
 
 const JUMP = 7.5; // how fast you leave the ground, units per second
+// Triple jump: land and jump again within CHAIN_WINDOW seconds,
+// while moving faster than CHAIN_SPEED, and each jump goes higher,
+// up to a third that flips you head over heels. These are the
+// speeds you leave the ground at for the first, second and third.
+const CHAIN = [JUMP, 9.6, 12.4];
+const CHAIN_WINDOW = 0.25;
+const CHAIN_SPEED = 3;
+const FLIP_TIME = 0.7; // the third jump's somersault, in seconds
+// Wall jump: in the air against something tall (a wall, a pillar, a
+// tree trunk), press jump and you kick off it: away at KICK_SPEED
+// and up at KICK_UP. For WALL_GRACE seconds after touching it a jump
+// still counts. Pressed against it and falling, you slide down
+// slowly, no faster than WALL_SLIDE.
+const KICK_SPEED = 6.5;
+const KICK_UP = 9;
+const WALL_GRACE = 0.14;
+const WALL_SLIDE = 2.5;
+// After a kick, for KICK_HOLD seconds, the kick carries you: your
+// keys don't slow it down.
+const KICK_HOLD = 0.3;
 // Jump while running flat out (faster than LONG_FROM) and it's a
 // long jump: low and far, flung forward at LONG_SPEED and up at
 // LONG_UP, with gravity eased to LONG_FLOAT of usual. In the air
@@ -117,6 +137,18 @@ type Body = {
   // the air still happens when you land (the jump buffer).
   coyote: number;
   buffered: number;
+  // Triple jump: which jump of the chain you're on (0 on the
+  // ground or after a long jump), and seconds since you last landed.
+  chain: number;
+  sinceLand: number;
+  // Seconds since the third jump's somersault began, or -1.
+  flip: number;
+  // Wall jump: seconds left in which a jump kicks off the wall you
+  // last touched, the way out of that wall, and seconds left of a
+  // kick carrying you.
+  wall: number;
+  wallOut: Vector3;
+  kick: number;
 };
 
 /**
@@ -142,6 +174,12 @@ function arrive(planet: Planet, from: string | null): Body {
     crouch: 0,
     coyote: 0,
     buffered: 0,
+    chain: 0,
+    sinceLand: 1,
+    flip: -1,
+    wall: 0,
+    wallOut: new Vector3(),
+    kick: 0,
   };
 }
 
@@ -157,6 +195,7 @@ function keyAxis(plus: Action, minus: Action) {
 
 /** Spring into a long jump: low and far, and fast. */
 function springLong(b: Body) {
+  b.chain = 0;
   b.long = true;
   b.climb = LONG_UP;
   b.speed = LONG_SPEED;
@@ -180,6 +219,9 @@ const cross = new Vector3();
 const side = new Vector3();
 const away = new Vector3();
 const basis = new Matrix4();
+const shoved = new Vector3();
+const spin = new Quaternion();
+const middle = new Vector3();
 
 
 /**
@@ -250,6 +292,7 @@ export function Player() {
       if (leaving && trip.current) {
         const aim = trip.current.route.getTangentAt(0);
         player.launch = { from: leaving.id, star, aim };
+        launchWhoosh();
       }
     }
 
@@ -296,8 +339,10 @@ export function Player() {
     const faster = Math.abs(want) > Math.abs(b.speed);
     const rate = sameWay && faster ? SPEED_UP : SLOW_DOWN;
     const grip = b.onGround ? 1 : AIR_GRIP;
-    // A long jump keeps its speed unless you pull back.
-    if (!(b.long && ahead >= 0)) {
+    // A long jump keeps its speed unless you pull back, and a kick
+    // off a wall carries you for a moment whatever you press.
+    b.kick = Math.max(b.kick - dt, 0);
+    if (!(b.long && ahead >= 0) && b.kick === 0) {
       b.speed = approach(b.speed, want, rate * grip * dt);
     }
 
@@ -312,7 +357,10 @@ export function Player() {
 
     // Your body turns to face the way you walk: ahead for W, back
     // toward the camera for S. Standing still, it stays put.
-    const way = ahead !== 0 ? ahead : Math.sign(b.speed);
+    // In the air and still carried the other way (after kicking off
+    // a wall, say), keep facing the way you're flying.
+    const carried = !b.onGround && b.speed * ahead < 0;
+    const way = b.kick > 0 || carried ? Math.sign(b.speed) : ahead !== 0 ? ahead : Math.sign(b.speed);
     if (way !== 0) {
       toward.copy(b.heading).multiplyScalar(way);
       turnToward(b.facing, toward, up, FACE * dt);
@@ -333,7 +381,19 @@ export function Player() {
     // Trees, rocks and buildings are solid: walk into one and you
     // slide along it instead of going through. Squeezed between
     // two, you stay where you were.
+    shoved.copy(b.position);
     if (!pushOut(solids, b.position, RADIUS)) b.position.copy(last);
+    // In the air and pushed back by something you were moving into?
+    // That's a wall you can kick off (or slide down).
+    shoved.subVectors(b.position, shoved);
+    shoved.addScaledVector(up, -shoved.dot(up));
+    const intoIt = b.heading.dot(shoved) * b.speed < 0;
+    if (!b.onGround && shoved.lengthSq() > 1e-10 && intoIt) {
+      b.wall = WALL_GRACE;
+      b.wallOut.copy(shoved).normalize();
+    } else {
+      b.wall = Math.max(b.wall - dt, 0);
+    }
     // People out walking are solid too: step back out of anyone
     // you walk into.
     for (const npc of NPCS) {
@@ -362,7 +422,29 @@ export function Player() {
     // You can jump on the ground, or for a moment after running off
     // an edge (coyote time).
     const footed = b.onGround || b.coyote > 0;
-    if (b.buffered > 0 && playing && footed && b.crouch === 0) {
+    if (b.buffered > 0 && playing && !footed && b.wall > 0) {
+      // Kick off the wall: away from it and up. You keep heading the
+      // way you were (so the camera doesn't whip round), just moving
+      // the other way along it if the wall is ahead of you.
+      b.buffered = 0;
+      b.wall = 0;
+      const out = b.wallOut;
+      if (out.dot(b.heading) >= 0) {
+        b.heading.copy(out);
+        b.speed = KICK_SPEED;
+      } else {
+        b.heading.copy(out).negate();
+        b.speed = -KICK_SPEED;
+      }
+      b.facing.copy(out);
+      b.climb = KICK_UP;
+      b.kick = KICK_HOLD;
+      b.long = false;
+      b.chain = 0;
+      b.flip = -1;
+      dustBurst(6);
+      wallKick();
+    } else if (b.buffered > 0 && playing && footed && b.crouch === 0) {
       b.buffered = 0;
       const flatOut = isHeld("run") && b.speed > LONG_FROM;
       if (flatOut && !REDUCE_MOTION) {
@@ -371,9 +453,16 @@ export function Player() {
         if (b.onGround) b.crouch = LONG_CROUCH;
         else springLong(b);
       } else {
-        b.climb = JUMP;
+        // Jumping again just after landing, on the move, goes
+        // higher each time: the second and third of a triple jump.
+        const quick = b.sinceLand < CHAIN_WINDOW && Math.abs(b.speed) > CHAIN_SPEED;
+        b.chain = quick && b.chain > 0 && b.chain < 3 ? b.chain + 1 : 1;
+        b.climb = CHAIN[b.chain - 1];
         b.onGround = false;
         b.coyote = 0;
+        b.flip = b.chain === 3 && !REDUCE_MOTION ? 0 : -1;
+        if (b.chain === 3) dustBurst(10);
+        jumpSound(b.chain);
       }
     }
     // Out of the crouch, spring into the long jump. (Run off an
@@ -388,6 +477,9 @@ export function Player() {
     const slam = b.coming && b.climb < 0;
     const pull = slam ? HARD_FALL : b.long ? LONG_FLOAT : 1;
     b.climb -= GRAVITY * pull * dt;
+    // Pressed against a wall on the way down, you slide down it.
+    const sliding = !b.onGround && b.wall > WALL_GRACE - 0.05 && b.climb < -WALL_SLIDE;
+    if (sliding) b.climb = -WALL_SLIDE;
 
     // Walking moved you, so "up" points a little differently now.
     up.copy(b.position).normalize();
@@ -402,7 +494,9 @@ export function Player() {
       const fall = b.onGround ? 0 : -b.climb;
       height = ground;
       b.climb = 0;
+      if (!b.onGround) b.sinceLand = 0;
       b.onGround = true;
+      b.flip = -1;
       if (b.long) {
         // Touchdown: a skid of dirt, and the scuff of it.
         b.long = false;
@@ -425,6 +519,9 @@ export function Player() {
       b.onGround = false;
       b.coyote = Math.max(b.coyote - dt, 0);
     }
+    // Waited too long after landing? The triple jump starts over.
+    b.sinceLand += dt;
+    if (b.onGround && b.sinceLand > CHAIN_WINDOW) b.chain = 0;
     // Standing up on a rock or a step, not the ground itself? Your
     // footsteps sound like it.
     footing.solid = b.onGround && floor > terrain + 0.02;
@@ -438,6 +535,21 @@ export function Player() {
     side.crossVectors(up, b.facing);
     basis.makeBasis(side, up, b.facing);
     model.quaternion.setFromRotationMatrix(basis);
+    // The third jump of a triple jump: a somersault, head over heels
+    // forward, turning round the middle of your body.
+    if (b.flip >= 0) {
+      b.flip += dt;
+      const t = Math.min(b.flip / FLIP_TIME, 1);
+      const turn = (1 - Math.pow(1 - t, 2.2)) * Math.PI * 2;
+      spin.setFromAxisAngle(side.set(1, 0, 0), turn);
+      model.quaternion.multiply(spin);
+      // Turn round the middle (about 0.85 up), not the feet.
+      middle.copy(up).multiplyScalar(0.85);
+      model.position.add(middle);
+      middle.set(0, 0.85, 0).applyQuaternion(model.quaternion);
+      model.position.sub(middle);
+      if (t >= 1) b.flip = -1;
+    }
     // Just landed with a thud: squash down and spread out, hold it
     // through the hit stop, then spring back up, wobbling a little.
     const since = performance.now() / 1000 - player.thudAt;
@@ -460,6 +572,7 @@ export function Player() {
     player.onGround = b.onGround;
     player.long = b.long;
     player.crouching = b.crouch > 0;
+    player.sliding = sliding;
   });
 
   return (

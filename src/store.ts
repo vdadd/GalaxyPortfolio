@@ -138,6 +138,7 @@ export const player = {
   onGround: true,
   long: false, // in a long jump
   crouching: false, // crouched to spring into one
+  sliding: false, // sliding down a wall, ready to kick off it
   // On a Launch Star flight: the route your middle follows, and
   // how far along it you are (0 to 1). null on foot.
   route: null as CatmullRomCurve3 | null,

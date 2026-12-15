@@ -177,3 +177,145 @@ export function thud() {
   muffle.connect(noiseLevel).connect(out);
   playNoise(a, muffle, now, 0.18);
 }
+
+/**
+ * One note: an oscillator of `type` at `freq` Hz (gliding to
+ * `glide` Hz if given), shaped by an envelope, into `to`.
+ */
+function note(
+  a: AudioContext,
+  to: AudioNode,
+  freq: number,
+  when: number,
+  length: number,
+  level: number,
+  type: OscillatorType = "sine",
+  glide?: number,
+  attack = 0.008,
+) {
+  const osc = a.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, when);
+  if (glide) osc.frequency.exponentialRampToValueAtTime(glide, when + length * 0.8);
+  const level_ = envelope(a, when, level, attack, length);
+  osc.connect(level_).connect(to);
+  osc.start(when);
+  osc.stop(when + length + 0.02);
+}
+
+/** A little gain stage into the master, so each sound sets its own level. */
+function voice(level: number) {
+  const sound = soundOut();
+  if (!sound) return null;
+  const gain = sound.audio.createGain();
+  gain.gain.value = level;
+  gain.connect(sound.out);
+  return { a: sound.audio, out: gain, now: sound.audio.currentTime };
+}
+
+/**
+ * A springy "boing" as you leave the ground. Each jump of a triple
+ * jump rises higher: `stage` is 1, 2 or 3. The third adds a sparkle.
+ */
+export function jumpSound(stage: number) {
+  const v = voice(0.16);
+  if (!v) return;
+  const { a, out, now } = v;
+  const base = [330, 415, 523][Math.min(Math.max(stage, 1), 3) - 1];
+  note(a, out, base, now, 0.16, 0.8, "triangle", base * 1.9);
+  // A soft puff of air under the feet.
+  const hiss = a.createBiquadFilter();
+  hiss.type = "bandpass";
+  hiss.frequency.value = 1800;
+  const puff = envelope(a, now, 0.25, 0.005, 0.1);
+  hiss.connect(puff).connect(out);
+  playNoise(a, hiss, now, 0.1);
+  if (stage === 3) {
+    // Up a bright arpeggio, for the somersault.
+    [1046, 1318, 1568, 2093].forEach((f, i) =>
+      note(a, out, f, now + 0.05 + i * 0.045, 0.22, 0.35, "sine"),
+    );
+  }
+}
+
+/** Kicking off a wall: a knock on it and a quick rising swish. */
+export function wallKick() {
+  const v = voice(0.3);
+  if (!v) return;
+  const { a, out, now } = v;
+  // The knock: a short, woody tone.
+  note(a, out, 220, now, 0.07, 0.9, "square", 140, 0.002);
+  // The swish of the spring away from it.
+  const swish = a.createBiquadFilter();
+  swish.type = "bandpass";
+  swish.Q.value = 1.4;
+  swish.frequency.setValueAtTime(700, now);
+  swish.frequency.exponentialRampToValueAtTime(3200, now + 0.18);
+  const level = envelope(a, now, 0.5, 0.02, 0.2);
+  swish.connect(level).connect(out);
+  playNoise(a, swish, now, 0.22);
+}
+
+/**
+ * Picking up a star shard: a twinkling chime that climbs. `count`
+ * shards found so far nudges it higher, so a run of them rises.
+ */
+export function shardChime(count = 0) {
+  const v = voice(0.2);
+  if (!v) return;
+  const { a, out, now } = v;
+  const lift = Math.pow(2, (count % 6) / 12);
+  [784, 988, 1175, 1568].forEach((f, i) => {
+    note(a, out, f * lift, now + i * 0.06, 0.5, 0.7, "sine");
+    note(a, out, f * lift * 2, now + i * 0.06, 0.25, 0.15, "triangle");
+  });
+}
+
+/** Every shard found: a short, bright fanfare. */
+export function fanfare() {
+  const v = voice(0.22);
+  if (!v) return;
+  const { a, out, now } = v;
+  const tune: [number, number, number][] = [
+    // Hz, start, length
+    [523, 0, 0.14],
+    [659, 0.14, 0.14],
+    [784, 0.28, 0.14],
+    [1046, 0.42, 0.5],
+    [880, 0.95, 0.14],
+    [1046, 1.09, 0.14],
+    [1318, 1.23, 0.9],
+  ];
+  for (const [f, at, len] of tune) {
+    note(a, out, f, now + at, len + 0.15, 0.6, "triangle");
+    note(a, out, f / 2, now + at, len + 0.1, 0.35, "sine");
+  }
+  // A shimmer over the last note.
+  for (let i = 0; i < 10; i++) {
+    note(a, out, 2093 + Math.random() * 1200, now + 1.25 + i * 0.07, 0.3, 0.12, "sine");
+  }
+}
+
+/** A Launch Star firing you off: a rising whoosh with a sparkle. */
+export function launchWhoosh() {
+  const v = voice(0.28);
+  if (!v) return;
+  const { a, out, now } = v;
+  const sweep = a.createBiquadFilter();
+  sweep.type = "bandpass";
+  sweep.Q.value = 0.9;
+  sweep.frequency.setValueAtTime(300, now);
+  sweep.frequency.exponentialRampToValueAtTime(4000, now + 0.9);
+  const level = envelope(a, now, 0.7, 0.25, 1.3);
+  sweep.connect(level).connect(out);
+  playNoise(a, sweep, now, 1.3);
+  note(a, out, 392, now, 0.9, 0.4, "triangle", 1568, 0.1);
+}
+
+/** A soft click, for opening a menu or moving on in a conversation. */
+export function blip(high = false) {
+  const v = voice(0.1);
+  if (!v) return;
+  const { a, out, now } = v;
+  note(a, out, high ? 1320 : 990, now, 0.06, 0.7, "sine", undefined, 0.003);
+}

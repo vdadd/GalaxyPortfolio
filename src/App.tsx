@@ -16,6 +16,7 @@ import { SunLight } from "./components/SunLight";
 import { Effects } from "./components/Effects";
 import { DayNight } from "./components/DayNight";
 import { TimeToggle } from "./components/TimeToggle";
+import { ShardCounter } from "./components/ShardCounter";
 
 export default function App() {
   // A white cover over the whole screen, labels included, that fades
@@ -64,6 +65,7 @@ export default function App() {
       <TitleCard />
       <VoiceToggle />
       <TimeToggle />
+      <ShardCounter />
     </>
   );
 }

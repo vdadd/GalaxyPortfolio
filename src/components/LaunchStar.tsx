@@ -29,6 +29,7 @@ import { DRAW, RISE, WIND_UP, windUp } from "../utils/launch";
 import { standFacingView } from "../utils/placement";
 import { STONE } from "./landmarks/materials";
 import { Prompt } from "./Prompt";
+import { blip } from "../utils/sfx";
 
 // The star floats FLOAT units above the pad (planets.ts sets it),
 // bobbing up and down by BOB.
@@ -266,7 +267,10 @@ export function LaunchStar({ planet, index }: LaunchStarProps) {
       const travel = useTravel.getState();
       travel.pickStar(index);
       if (to) travel.travelTo(to);
-      else travel.openMenu();
+      else {
+        blip(true);
+        travel.openMenu();
+      }
     }
 
     const t = clock.elapsedTime;

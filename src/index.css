@@ -698,3 +698,73 @@ html, body, #root {
   border-radius: 50%;
   background: #f2c14e;
 }
+
+/* Star shards found, top left, on a parchment tag like the buttons. */
+.shard-counter {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border: 2px solid #8a6a3a;
+  border-radius: 12px;
+  background: #f3e6c4;
+  color: #2a1d10;
+  font: 700 17px var(--font-body);
+  box-shadow: 0 3px 0 #8a6a3a;
+  pointer-events: none;
+}
+.shard-counter.hop {
+  animation: shard-hop 0.45s ease-out;
+}
+@keyframes shard-hop {
+  35% {
+    transform: scale(1.2) rotate(-5deg);
+  }
+}
+.shard-icon {
+  color: #e0a31c;
+  font-size: 20px;
+  text-shadow: 0 0 6px #ffe28a;
+}
+/* Finding them all: a banner across the top, for a few seconds. */
+.shard-cheer {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  padding: 10px 22px;
+  border: 3px solid #8a6a3a;
+  border-radius: 14px;
+  background: #fff3cf;
+  color: #7a1c22;
+  font: 400 26px var(--font-title, var(--font-body));
+  box-shadow: 0 4px 0 #8a6a3a;
+  pointer-events: none;
+  /* In with a pop, then gone after a few seconds. */
+  animation: cheer 5s ease-out forwards;
+}
+@keyframes cheer {
+  0% {
+    transform: translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+  8%,
+  88% {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shard-counter.hop {
+    animation: none;
+  }
+}

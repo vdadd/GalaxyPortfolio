@@ -8,6 +8,7 @@ import { pathsFor } from "./paths";
 import type { Planet } from "./planets";
 import { DECOR_SOLIDS } from "./solids";
 import { TOWNS } from "./town";
+import { COURSE_ROOM, coursesFor } from "./courses";
 
 // The camera follows you from behind where you land. No tree, bush
 // or rock stands within ROOM units of the spot ROOM_PAST units
@@ -39,6 +40,11 @@ export function decorFor(planet: Planet) {
     // (People inside a venue are kept clear by its clearing.)
     const npcs = NPCS.filter((npc) => npc.planet === planet.id);
     const rooms = [
+      // Open ground round each climbing course, to run up and land.
+      ...coursesFor(planet).map((course) => ({
+        middle: course.direction.clone(),
+        reach: COURSE_ROOM,
+      })),
       ...landingsOn(planet, ROOM_PAST).map(({ behind }) => ({
         middle: new Vector3(...behind),
         reach: ROOM,

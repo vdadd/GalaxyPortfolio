@@ -3,6 +3,7 @@ import { LINK_KEYS, NPCS, type Npc } from "../data/npcs";
 import { useTravel } from "../store";
 import { hush, lettersPerSecond, say, speaks } from "../utils/voice";
 import { Paper } from "./Paper";
+import { blip } from "../utils/sfx";
 
 /** What the person you're talking to says, a box at a time. */
 export function Dialogue() {
@@ -42,6 +43,7 @@ function Speech({ npc, onDone }: SpeechProps) {
   // While it's still typing, E or a click fills in the rest of the
   // line first; the next press moves on.
   const next = () => {
+    blip();
     if (typing) finish();
     else if (last) onDone();
     else setLine(line + 1);

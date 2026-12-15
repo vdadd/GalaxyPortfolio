@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { coursesFor } from "../data/courses";
 import { decorFor } from "../data/decor";
 import { lampsFor } from "../data/lamps";
 import { LANDMARKS, landmarkSpot } from "../data/landmarks";
@@ -70,6 +71,10 @@ export function solidsFor(planet: Planet) {
     for (const shape of shapesOf(landmark)) {
       add(shape, spot.position, spot.quaternion);
     }
+  }
+  // The climbing courses' pillars and tables.
+  for (const course of coursesFor(planet)) {
+    for (const shape of course.shapes) add(shape, course.position, course.quaternion);
   }
   // Each Launch Star stands on a stone pad.
   for (const star of starsOn(planet.id)) {
